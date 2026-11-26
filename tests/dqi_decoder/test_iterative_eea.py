@@ -1,9 +1,12 @@
 import unittest
+from unittest.mock import patch
 
 from dqi_decoder.iterative_eea import (
+    BoundedEEAResult,
     EEAInvariantError,
     EEAState,
     EEA_THRESHOLD,
+    ZeroSyndromeTerminal,
     _compose_one_round,
     _run_bounded_schedule,
     xor_accumulate_bounded_iterative_eea,
@@ -14,6 +17,7 @@ from dqi_decoder.reversible_eea import (
     MAX_EEA_S_COEFFICIENT_WIDTH,
     MAX_EEA_T_COEFFICIENT_WIDTH,
 )
+from dqi_decoder.polynomial import normalize
 
 _GF12_MODULUS = 0x1053
 _SMALL_MODULI = {2: 0b111, 3: 0b1011, 4: 0b10011}
@@ -61,6 +65,27 @@ def _degree(polynomial: tuple[int, ...]) -> int:
         if polynomial[index]:
             return index
     return -1
+
+
+def _reference_zero_syndrome_outcome(
+    syndrome: tuple[int, ...],
+) -> str | None:
+    """Apply the promised-domain zero-error semantics without production code."""
+    if not 1 <= len(syndrome) <= 70 or any(
+        coefficient != 0 for coefficient in syndrome
+    ):
+        return None
+    padded_syndrome = syndrome + (0,) * (70 - len(syndrome))
+    zero_error_vector = (0,) * 4095
+    expected_zero_error_syndrome = tuple(
+        0 for _ in range(70)
+    )
+    zero_error_weight = sum(symbol != 0 for symbol in zero_error_vector)
+    if padded_syndrome != expected_zero_error_syndrome:
+        return None
+    if zero_error_weight > 35:
+        return None
+    return "no_error"
 
 
 def _reference_add(
@@ -250,10 +275,8 @@ class BoundedIterativeEEATests(unittest.TestCase):
             xor_accumulate_bounded_iterative_eea(syndrome),
         )
 
-    def test_zero_syndrome_and_invalid_inputs_are_rejected(self) -> None:
+    def test_invalid_syndrome_inputs_are_rejected(self) -> None:
         for syndrome, error in (
-            ((0,), ZeroDivisionError),
-            ((0,) * 70, ZeroDivisionError),
             ((1,) * 71, ValueError),
             ((True,), TypeError),
             ((4096,), ValueError),
@@ -263,6 +286,87 @@ class BoundedIterativeEEATests(unittest.TestCase):
             with self.subTest(syndrome=syndrome):
                 with self.assertRaises(error):
                     xor_accumulate_bounded_iterative_eea(syndrome)
+
+    def test_zero_syndrome_returns_explicit_no_error_terminal_without_eea(self) -> None:
+        cases = ((0,), (0,) * MAX_EEA_R1_WIDTH)
+        for syndrome in cases:
+            with self.subTest(width=len(syndrome)):
+                expected_outcome = _reference_zero_syndrome_outcome(syndrome)
+                self.assertEqual(expected_outcome, "no_error")
+                original = syndrome
+                with (
+                    patch(
+                        "dqi_decoder.iterative_eea."
+                        "xor_accumulate_capacity_aware_eea_transition",
+                        side_effect=AssertionError("EEA transition must not run"),
+                    ) as transition,
+                    patch(
+                        "dqi_decoder.reversible_eea."
+                        "_compute_accumulate_uncompute",
+                        side_effect=AssertionError("division scratch must not run"),
+                    ) as compute,
+                ):
+                    result = xor_accumulate_bounded_iterative_eea(syndrome)
+
+                self.assertIsInstance(result, ZeroSyndromeTerminal)
+                self.assertNotIsInstance(result, BoundedEEAResult)
+                self.assertEqual(result.input_syndrome, original)
+                self.assertEqual(result.terminal_outcome, expected_outcome)
+                self.assertIsNone(result.eea_state)
+                self.assertEqual(result.active_rounds, 0)
+                self.assertEqual(result.trace, ())
+                self.assertEqual(result.eea_scratch_status, "not_allocated")
+                self.assertEqual(syndrome, original)
+                transition.assert_not_called()
+                compute.assert_not_called()
+
+    def test_fixed_width_zero_representation_and_empty_register_rejection(self) -> None:
+        canonical_zero_register = (0,)
+        self.assertEqual(normalize(canonical_zero_register), ())
+        self.assertEqual(
+            _reference_zero_syndrome_outcome(canonical_zero_register),
+            "no_error",
+        )
+        first_result = xor_accumulate_bounded_iterative_eea(
+            canonical_zero_register
+        )
+        second_result = xor_accumulate_bounded_iterative_eea(
+            canonical_zero_register
+        )
+        self.assertIsInstance(first_result, ZeroSyndromeTerminal)
+        self.assertEqual(first_result, second_result)
+        self.assertEqual(
+            xor_accumulate_bounded_iterative_eea((0,) * 70).input_syndrome,
+            (0,) * 70,
+        )
+        with self.assertRaises(ValueError):
+            xor_accumulate_bounded_iterative_eea(())
+
+    def test_nonzero_polynomial_with_padded_zero_slots_uses_ordinary_eea_result(self) -> None:
+        syndrome = (0x123,) + (0,) * (MAX_EEA_R1_WIDTH - 1)
+        self.assertIsNone(_reference_zero_syndrome_outcome(syndrome))
+        result = xor_accumulate_bounded_iterative_eea(syndrome)
+        self.assertIsInstance(result, BoundedEEAResult)
+        self.assertEqual(result.input_syndrome, syndrome)
+        self.assertEqual(result.active_rounds, 0)
+        self.assertEqual(result.termination_reason, "below_threshold")
+        self.assertEqual(result.initial_state.r1, syndrome)
+
+    def test_zero_syndrome_classification_for_each_valid_register_width(self) -> None:
+        # Any all-zero fixed-width tuple denotes the same zero polynomial.
+        checked_widths = 0
+        for width in range(1, MAX_EEA_R1_WIDTH + 1):
+            with self.subTest(width=width):
+                syndrome = (0,) * width
+                result = xor_accumulate_bounded_iterative_eea(syndrome)
+                self.assertIsInstance(result, ZeroSyndromeTerminal)
+                self.assertEqual(result.input_syndrome, syndrome)
+                self.assertEqual(
+                    result.terminal_outcome,
+                    _reference_zero_syndrome_outcome(syndrome),
+                )
+                checked_widths += 1
+        self.assertEqual(checked_widths, MAX_EEA_R1_WIDTH)
 
     def test_divisible_input_terminates_with_zero_remainder(self) -> None:
         syndrome = (0,) * 35 + (1,)

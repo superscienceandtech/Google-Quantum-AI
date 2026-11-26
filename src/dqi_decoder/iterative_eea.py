@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from .field import validate_element
 from .reversible_eea import (
@@ -70,6 +71,16 @@ class BoundedEEAResult:
     trace: tuple[EEAAroundTrace, ...]
 
 
+@dataclass(frozen=True)
+class ZeroSyndromeTerminal:
+    input_syndrome: PolynomialRegister
+    terminal_outcome: Literal["no_error"] = "no_error"
+    eea_state: None = None
+    active_rounds: Literal[0] = 0
+    trace: tuple[EEAAroundTrace, ...] = ()
+    eea_scratch_status: Literal["not_allocated"] = "not_allocated"
+
+
 def _degree(polynomial: PolynomialRegister) -> int:
     for index in range(len(polynomial) - 1, -1, -1):
         if polynomial[index] != 0:
@@ -114,8 +125,6 @@ def _validate_initial_syndrome(
             f"syndrome must contain at most {MAX_EEA_R1_WIDTH} coefficients"
         )
     validated = tuple(validate_element(value) for value in syndrome)
-    if _degree(validated) < 0:
-        raise ZeroDivisionError("zero syndrome is outside the EEA domain")
     if _degree(validated) > MAX_EEA_R1_WIDTH - 1:
         raise ValueError("syndrome degree exceeds the supported bound")
     return validated, _fresh_copy(validated, MAX_EEA_R1_WIDTH)
@@ -348,12 +357,14 @@ def _run_bounded_schedule(
 
 def xor_accumulate_bounded_iterative_eea(
     syndrome: PolynomialRegister,
-) -> BoundedEEAResult:
+) -> BoundedEEAResult | ZeroSyndromeTerminal:
     """Run the bounded P008-shaped, standard-initialized threshold EEA.
 
-    The accepted domain is a nonzero syndrome tuple of at most 70 GF(2^12)
+    The accepted domain is a syndrome tuple of at most 70 GF(2^12)
     coefficients, paired with the fixed dividend ``z^70``. The syndrome's
-    effective degree is therefore at most 69. Initialization is
+    effective degree is therefore at most 69. A zero tuple returns an
+    explicit no-error terminal result without constructing an EEA state or
+    invoking a transition. Nonzero syndromes use initialization
     ``(r0,r1,s0,s1,t0,t1)=(z^70,S,1,0,0,1)`` with fixed state widths
     `(71,70,35,35,36,36)`. The threshold and schedule are fixed at 35 rounds.
 
@@ -364,6 +375,9 @@ def xor_accumulate_bounded_iterative_eea(
     clear its full-width temporary output targets.
     """
     original_syndrome, initial_syndrome = _validate_initial_syndrome(syndrome)
+    if _degree(original_syndrome) < 0:
+        return ZeroSyndromeTerminal(input_syndrome=original_syndrome)
+
     dividend = (0,) * (MAX_EEA_R0_WIDTH - 1) + (1,)
     initial_state = EEAState(
         dividend,

@@ -4,6 +4,7 @@
 **Delivery commit:** `735da84`
 **Push:** confirmed to
 `origin/integration/team-quantum-ai-contributions`
+**Pull request:** https://github.com/superscienceandtech/Google-Quantum-AI/pull/3
 
 ## Included source provenance
 

@@ -27,8 +27,11 @@ No team-authored source, test, or report content was rewritten to force a pass.
 - Verification framework suite: 27 passed.
 - Compiler branch suite: 144 passed in a detached audit worktree.
 - DQI branch suite: 193 passed in a detached audit worktree.
+- DQI integrated branch suite: 193 passed in 477.512 seconds.
 - INVSQRT branch suite: 378 passed, 1 failed at the Windows-style acquisition
   path test.
+- Integrated INVSQRT/root scope: 756 passed, 1 failed, 7,787 subtests passed;
+  the sole failure is the same Windows-style acquisition path test.
 
 The aggregate root unittest discovery is not an accepted replacement for
 branch-specific suite execution because it mixes isolated package roots.

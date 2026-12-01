@@ -35,6 +35,30 @@ class TypedIrModelTests(unittest.TestCase):
                 exponent="0.25",
             )
 
+    def test_circuit_rejects_duplicate_or_conflicting_register_metadata(
+        self,
+    ) -> None:
+        first = Instruction(
+            "REGISTER",
+            (Wire(WireKind.REGISTER, 0),),
+            text="one",
+        )
+        repeat = Instruction(
+            "REGISTER",
+            (Wire(WireKind.REGISTER, 0),),
+            text="one",
+        )
+        with self.assertRaises(QuantumCompilerError):
+            Circuit((first, repeat))
+
+        conflict = Instruction(
+            "REGISTER",
+            (Wire(WireKind.REGISTER, 1),),
+            text="one",
+        )
+        with self.assertRaises(QuantumCompilerError):
+            Circuit((first, conflict))
+
 
 if __name__ == "__main__":
     unittest.main()

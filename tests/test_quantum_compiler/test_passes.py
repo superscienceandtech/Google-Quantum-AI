@@ -39,6 +39,15 @@ class AdjacentInvolutionPassTests(unittest.TestCase):
         )
         self.assertEqual(result.canceled_pairs, 0)
 
+    def test_pass_result_records_before_after_resources_and_provenance(
+        self,
+    ) -> None:
+        x = Instruction("X", (Wire(WireKind.QUBIT, 0),))
+        result = cancel_adjacent_involutions(Circuit((x, x)))
+        self.assertEqual(result.pass_name, "cancel_adjacent_involutions")
+        self.assertEqual(result.before.instruction_count, 2)
+        self.assertEqual(result.after.instruction_count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

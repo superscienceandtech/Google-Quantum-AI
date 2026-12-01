@@ -7,6 +7,7 @@ from tools.participant_optimizer import cancel_adjacent_involutions as existing_
 
 from .kmx import from_existing_circuit, to_existing_circuit
 from .model import Circuit, QuantumCompilerError
+from .resources import StructuralResources, measure_resources
 
 
 _BARRIERS = frozenset(
@@ -29,6 +30,9 @@ _BARRIERS = frozenset(
 class PassResult:
     circuit: Circuit
     canceled_pairs: int
+    pass_name: str
+    before: StructuralResources
+    after: StructuralResources
 
 
 class PassProtocol(Protocol):
@@ -63,7 +67,11 @@ def cancel_adjacent_involutions(circuit: Circuit) -> PassResult:
             segment.append(instruction)
     flush_segment()
 
+    result_circuit = Circuit(tuple(output_instructions))
     return PassResult(
-        circuit=Circuit(tuple(output_instructions)),
+        pass_name="cancel_adjacent_involutions",
+        circuit=result_circuit,
         canceled_pairs=canceled_pairs,
+        before=measure_resources(circuit),
+        after=measure_resources(result_circuit),
     )

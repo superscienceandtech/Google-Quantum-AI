@@ -159,3 +159,26 @@ class Circuit:
             raise QuantumCompilerError(
                 "instructions must contain Instruction values"
             )
+
+        register_names: dict[int, str | None] = {}
+        named_register_ids: dict[str, int] = {}
+        for instruction in self.instructions:
+            if instruction.opcode != "REGISTER":
+                continue
+            if len(instruction.operands) != 1:
+                raise QuantumCompilerError(
+                    "REGISTER requires one register operand"
+                )
+            register_id = instruction.operands[0].index
+            if register_id in register_names:
+                raise QuantumCompilerError(
+                    f"duplicate REGISTER declaration for r{register_id}"
+                )
+            register_names[register_id] = instruction.text
+            if instruction.text:
+                previous_id = named_register_ids.get(instruction.text)
+                if previous_id is not None:
+                    raise QuantumCompilerError(
+                        f"duplicate register name: {instruction.text}"
+                    )
+                named_register_ids[instruction.text] = register_id

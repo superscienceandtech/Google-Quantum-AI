@@ -103,3 +103,35 @@ def serialize_kmx(circuit: Circuit) -> str:
         if isinstance(error, KmxAdapterError):
             raise
         raise KmxAdapterError(str(error)) from error
+
+
+def to_existing_circuit(circuit: Circuit) -> ExistingCircuit:
+    if not isinstance(circuit, Circuit):
+        raise KmxAdapterError("circuit must be a typed Circuit")
+    try:
+        return ExistingCircuit(
+            tuple(
+                _to_existing_instruction(instruction)
+                for instruction in circuit.instructions
+            )
+        )
+    except (KmxSyntaxError, KmxAdapterError, TypeError, ValueError) as error:
+        if isinstance(error, KmxAdapterError):
+            raise
+        raise KmxAdapterError(str(error)) from error
+
+
+def from_existing_circuit(circuit) -> Circuit:
+    if not isinstance(circuit, ExistingCircuit):
+        raise KmxAdapterError("circuit must be an existing KMX Circuit")
+    try:
+        return Circuit(
+            tuple(
+                _from_existing_instruction(instruction)
+                for instruction in circuit.instructions
+            )
+        )
+    except (KmxAdapterError, TypeError, ValueError) as error:
+        if isinstance(error, KmxAdapterError):
+            raise
+        raise KmxAdapterError(str(error)) from error

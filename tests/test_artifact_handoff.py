@@ -1,5 +1,4 @@
 import io
-import json
 import os
 import tarfile
 import tempfile
@@ -7,6 +6,7 @@ import unittest
 import zipfile
 import stat
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.artifact_handoff import (
     ArchiveLimits,
@@ -19,6 +19,116 @@ from tools.artifact_handoff import (
 
 
 class ArtifactHandoffTests(unittest.TestCase):
+    def test_hash_rejects_filesystem_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.bin"
+            target.write_bytes(b"artifact")
+            link = root / "link.bin"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"filesystem symlinks are unavailable: {error}")
+
+            with self.assertRaisesRegex(HandoffError, "symbolic link"):
+                sha256_file(link)
+
+    def test_archive_inspection_rejects_filesystem_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.zip"
+            with zipfile.ZipFile(target, "w") as archive:
+                archive.writestr("payload", b"data")
+            link = root / "link.zip"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f"filesystem symlinks are unavailable: {error}")
+
+            with self.assertRaisesRegex(HandoffError, "symbolic link"):
+                inspect_archive(link)
+
+    def test_zip_member_limit_is_checked_before_metadata_is_loaded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "many.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("one", b"1")
+                archive.writestr("two", b"2")
+
+            with patch.object(
+                zipfile.ZipFile,
+                "_RealGetContents",
+                side_effect=AssertionError("ZIP metadata was loaded"),
+            ):
+                with self.assertRaisesRegex(HandoffError, "member count"):
+                    inspect_archive(path, ArchiveLimits(max_members=1))
+
+    def test_archive_byte_limit_is_checked_before_inspection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "limited.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("payload", b"x" * 128)
+
+            with self.assertRaisesRegex(HandoffError, "archive size"):
+                inspect_archive(path, ArchiveLimits(max_archive_bytes=16))
+
+    def test_zip_metadata_limit_is_checked_before_metadata_is_loaded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "metadata.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("payload", b"x")
+
+            with patch.object(
+                zipfile.ZipFile,
+                "_RealGetContents",
+                side_effect=AssertionError("ZIP metadata was loaded"),
+            ):
+                with self.assertRaisesRegex(HandoffError, "metadata size"):
+                    inspect_archive(path, ArchiveLimits(max_metadata_bytes=1))
+
+    def test_zip_compression_ratio_is_checked_before_member_decompression(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "compressed.zip"
+            with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("payload", b"x" * 100_000)
+
+            with patch.object(
+                zipfile.ZipFile,
+                "open",
+                side_effect=AssertionError("member content was decompressed"),
+            ):
+                with self.assertRaisesRegex(HandoffError, "compression ratio"):
+                    inspect_archive(path, ArchiveLimits(max_compression_ratio=2))
+
+    def test_tar_member_limit_is_enforced_during_iteration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "many.tar"
+            with tarfile.open(path, "w") as archive:
+                for name in ("one", "two"):
+                    info = tarfile.TarInfo(name)
+                    info.size = 1
+                    archive.addfile(info, io.BytesIO(b"x"))
+
+            with patch.object(
+                tarfile.TarFile,
+                "getmembers",
+                side_effect=AssertionError("TAR members were eagerly loaded"),
+            ):
+                with self.assertRaisesRegex(HandoffError, "member count"):
+                    inspect_archive(path, ArchiveLimits(max_members=1))
+
+    def test_tar_duplicate_paths_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "duplicate.tar"
+            with tarfile.open(path, "w") as archive:
+                for _ in range(2):
+                    info = tarfile.TarInfo("duplicate")
+                    info.size = 1
+                    archive.addfile(info, io.BytesIO(b"x"))
+
+            with self.assertRaisesRegex(HandoffError, "duplicate archive path"):
+                inspect_archive(path)
+
     def test_hash_is_deterministic_and_reads_only(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "artifact.bin"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import math
@@ -14,10 +15,15 @@ import unicodedata
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Iterable, Optional
+from typing import BinaryIO, Iterable, Optional
 
 
 MANIFEST_VERSION = 1
+DEFAULT_MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
+DEFAULT_MAX_ARCHIVE_MEMBERS = 100_000
+DEFAULT_MAX_ARCHIVE_METADATA_BYTES = 16 * 1024 * 1024
+DEFAULT_MAX_MEMBER_BYTES = 512 * 1024 * 1024
+DEFAULT_MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 CLASSIFICATIONS = frozenset({
     "official_competition",
     "official_verifier",
@@ -36,10 +42,12 @@ class HandoffError(ValueError):
 
 @dataclass(frozen=True)
 class ArchiveLimits:
-    max_members: Optional[int] = None
-    max_member_bytes: Optional[int] = None
-    max_total_bytes: Optional[int] = None
+    max_members: Optional[int] = DEFAULT_MAX_ARCHIVE_MEMBERS
+    max_member_bytes: Optional[int] = DEFAULT_MAX_MEMBER_BYTES
+    max_total_bytes: Optional[int] = DEFAULT_MAX_TOTAL_BYTES
     max_compression_ratio: Optional[float] = None
+    max_archive_bytes: Optional[int] = DEFAULT_MAX_ARCHIVE_BYTES
+    max_metadata_bytes: Optional[int] = DEFAULT_MAX_ARCHIVE_METADATA_BYTES
 
 
 @dataclass(frozen=True)
@@ -50,9 +58,36 @@ class ArchiveMember:
     compressed_size: Optional[int] = None
 
 
+def _open_regular_file(path: Path, description: str) -> BinaryIO:
+    try:
+        initial = os.lstat(path)
+    except OSError as error:
+        raise HandoffError(f"cannot inspect {description}") from error
+    if stat.S_ISLNK(initial.st_mode):
+        raise HandoffError(f"{description} must not be a symbolic link")
+
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise HandoffError(f"{description} must not be a symbolic link") from error
+        raise HandoffError(f"cannot open {description}") from error
+
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise HandoffError(f"{description} must be a regular file")
+        return os.fdopen(descriptor, "rb")
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as source:
+    with _open_regular_file(path, "artifact") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
@@ -118,7 +153,7 @@ def _check_member_collisions(members: Iterable[ArchiveMember]) -> None:
         names[normalized] = member.kind
         folded[fold] = normalized
 
-    for path, kind in names.items():
+    for path in names:
         for prefix in PurePosixPath(path).parents:
             prefix_text = prefix.as_posix()
             if prefix_text == ".":
@@ -127,12 +162,6 @@ def _check_member_collisions(members: Iterable[ArchiveMember]) -> None:
                 raise HandoffError(
                     f"file/directory collision: {prefix_text} is a file and parent of {path}"
                 )
-        if kind == "file":
-            for other in names:
-                if other.startswith(path + "/"):
-                    raise HandoffError(
-                        f"file/directory collision: {path} is a file and parent of {other}"
-                    )
 
 
 def inspect_archive(path: Path, limits: Optional[ArchiveLimits] = None) -> dict:
@@ -141,6 +170,8 @@ def inspect_archive(path: Path, limits: Optional[ArchiveLimits] = None) -> dict:
         ("max_members", limits.max_members),
         ("max_member_bytes", limits.max_member_bytes),
         ("max_total_bytes", limits.max_total_bytes),
+        ("max_archive_bytes", limits.max_archive_bytes),
+        ("max_metadata_bytes", limits.max_metadata_bytes),
     ):
         if value is not None and (type(value) is not int or value < 0):
             raise HandoffError(f"{name} must be a non-negative integer")
@@ -153,101 +184,182 @@ def inspect_archive(path: Path, limits: Optional[ArchiveLimits] = None) -> dict:
         )
     ):
         raise HandoffError("max_compression_ratio must be a non-negative finite number")
-    if not path.is_file():
-        raise HandoffError("archive path must refer to a regular file")
-
     members: list[ArchiveMember] = []
     nested_archives = []
     total_size = 0
     try:
-        if zipfile.is_zipfile(path):
-            with zipfile.ZipFile(path, "r") as archive:
-                infos = archive.infolist()
-                if limits.max_members is not None and len(infos) > limits.max_members:
+        with _open_regular_file(path, "archive") as archive_source:
+            archive_size = os.fstat(archive_source.fileno()).st_size
+            if (
+                limits.max_archive_bytes is not None
+                and archive_size > limits.max_archive_bytes
+            ):
+                raise HandoffError(
+                    f"archive size {archive_size} exceeds limit "
+                    f"{limits.max_archive_bytes}"
+                )
+
+            end_record_reader = getattr(zipfile, "_EndRecData", None)
+            if not callable(end_record_reader):
+                raise HandoffError("ZIP metadata preflight is unavailable on this Python")
+            end_record = end_record_reader(archive_source)
+            archive_source.seek(0)
+            if end_record is not None:
+                if (
+                    not isinstance(end_record, (list, tuple))
+                    or len(end_record) <= 5
+                    or type(end_record[4]) is not int
+                    or type(end_record[5]) is not int
+                ):
+                    raise HandoffError("ZIP metadata preflight returned invalid data")
+                entry_count = end_record[4]
+                metadata_size = end_record[5]
+                max_members = (
+                    limits.max_members
+                    if limits.max_members is not None
+                    else DEFAULT_MAX_ARCHIVE_MEMBERS
+                )
+                if entry_count > max_members:
                     raise HandoffError(
-                        f"archive member count {len(infos)} exceeds limit "
-                        f"{limits.max_members}"
+                        f"archive member count {entry_count} exceeds limit "
+                        f"{max_members}"
                     )
-                for info in infos:
-                    mode = info.external_attr >> 16
-                    unix_type = stat.S_IFMT(mode)
-                    if unix_type == stat.S_IFLNK:
-                        raise HandoffError(f"symbolic link archive member: {info.filename}")
-                    if unix_type not in (0, stat.S_IFREG, stat.S_IFDIR):
-                        raise HandoffError(f"special archive member: {info.filename}")
-                    name_says_directory = info.is_dir()
-                    mode_says_directory = unix_type == stat.S_IFDIR
-                    if name_says_directory != mode_says_directory and unix_type != 0:
-                        raise HandoffError(f"directory mode mismatch: {info.filename}")
-                    kind = "directory" if name_says_directory or mode_says_directory else "file"
-                    normalized = _validate_normalized_archive_path(info.filename)
-                    member = ArchiveMember(
-                        normalized,
-                        kind,
-                        int(info.file_size),
-                        int(info.compress_size),
+                if (
+                    limits.max_metadata_bytes is not None
+                    and metadata_size > limits.max_metadata_bytes
+                ):
+                    raise HandoffError(
+                        f"archive metadata size {metadata_size} exceeds limit "
+                        f"{limits.max_metadata_bytes}"
                     )
-                    members.append(member)
-                    if kind == "file":
-                        total_size += member.size
-                        if (
-                            limits.max_member_bytes is not None
-                            and member.size > limits.max_member_bytes
-                        ):
-                            raise HandoffError(
-                                f"archive member {normalized} size {member.size} exceeds "
-                                f"limit {limits.max_member_bytes}"
-                            )
-                        if _looks_nested(normalized):
-                            nested_archives.append(normalized)
+
+                with zipfile.ZipFile(archive_source, "r") as archive:
+                    infos = archive.infolist()
+                    if len(infos) > max_members:
+                        raise HandoffError(
+                            f"archive member count {len(infos)} exceeds limit "
+                            f"{max_members}"
+                        )
+                    for info in infos:
+                        mode = info.external_attr >> 16
+                        unix_type = stat.S_IFMT(mode)
+                        if unix_type == stat.S_IFLNK:
+                            raise HandoffError(f"symbolic link archive member: {info.filename}")
+                        if unix_type not in (0, stat.S_IFREG, stat.S_IFDIR):
+                            raise HandoffError(f"special archive member: {info.filename}")
+                        name_says_directory = info.is_dir()
+                        mode_says_directory = unix_type == stat.S_IFDIR
+                        if name_says_directory != mode_says_directory and unix_type != 0:
+                            raise HandoffError(f"directory mode mismatch: {info.filename}")
+                        kind = "directory" if name_says_directory or mode_says_directory else "file"
+                        normalized = _validate_normalized_archive_path(info.filename)
+                        member = ArchiveMember(
+                            normalized,
+                            kind,
+                            int(info.file_size),
+                            int(info.compress_size),
+                        )
+                        members.append(member)
+                        if kind == "file":
+                            total_size += member.size
+                            if (
+                                limits.max_total_bytes is not None
+                                and total_size > limits.max_total_bytes
+                            ):
+                                raise HandoffError(
+                                    f"archive uncompressed file size {total_size} exceeds "
+                                    f"limit {limits.max_total_bytes}"
+                                )
+                            if (
+                                limits.max_member_bytes is not None
+                                and member.size > limits.max_member_bytes
+                            ):
+                                raise HandoffError(
+                                    f"archive member {normalized} size {member.size} exceeds "
+                                    f"limit {limits.max_member_bytes}"
+                                )
+                            if _looks_nested(normalized):
+                                nested_archives.append(normalized)
+                    _check_member_collisions(members)
+                    compressed_size = sum(
+                        member.compressed_size or 0
+                        for member in members
+                        if member.kind == "file"
+                    )
+                    if (
+                        limits.max_compression_ratio is not None
+                        and compressed_size > 0
+                        and total_size / compressed_size > limits.max_compression_ratio
+                    ):
+                        raise HandoffError(
+                            f"archive compression ratio {total_size / compressed_size:.2f} "
+                            f"exceeds limit {limits.max_compression_ratio:.2f}"
+                        )
+                    for info in infos:
+                        if info.is_dir():
+                            continue
                         with archive.open(info, "r") as source:
                             while source.read(1024 * 1024):
                                 pass
-        elif tarfile.is_tarfile(path):
-            if limits.max_compression_ratio is not None:
-                raise HandoffError(
-                    "compression-ratio limits are not supported for TAR archives"
-                )
-            with tarfile.open(path, "r:*") as archive:
-                infos = archive.getmembers()
-                if limits.max_members is not None and len(infos) > limits.max_members:
+            else:
+                if limits.max_compression_ratio is not None:
                     raise HandoffError(
-                        f"archive member count {len(infos)} exceeds limit "
-                        f"{limits.max_members}"
+                        "compression-ratio limits are not supported for TAR archives"
                     )
-                for info in infos:
-                    if info.issym():
-                        raise HandoffError(f"symbolic link archive member: {info.name}")
-                    if info.islnk():
-                        raise HandoffError(f"hardlink archive member: {info.name}")
-                    if info.isdir():
-                        kind = "directory"
-                    elif info.isfile():
-                        kind = "file"
-                    else:
-                        raise HandoffError(f"special archive member: {info.name}")
-                    normalized = _validate_normalized_archive_path(info.name)
-                    member = ArchiveMember(normalized, kind, int(info.size), None)
-                    members.append(member)
-                    if kind == "file":
-                        total_size += member.size
-                        if (
-                            limits.max_member_bytes is not None
-                            and member.size > limits.max_member_bytes
-                        ):
+                archive_source.seek(0)
+                try:
+                    archive_context = tarfile.open(fileobj=archive_source, mode="r:*")
+                except tarfile.TarError as error:
+                    raise HandoffError("unsupported or invalid archive") from error
+                max_members = (
+                    limits.max_members
+                    if limits.max_members is not None
+                    else DEFAULT_MAX_ARCHIVE_MEMBERS
+                )
+                with archive_context as archive:
+                    for info in archive:
+                        if len(members) >= max_members:
                             raise HandoffError(
-                                f"archive member {normalized} size {member.size} exceeds "
-                                f"limit {limits.max_member_bytes}"
+                                f"archive member count exceeds limit {max_members}"
                             )
-                        if _looks_nested(normalized):
-                            nested_archives.append(normalized)
-                        source = archive.extractfile(info)
-                        if source is not None:
-                            with source:
-                                while source.read(1024 * 1024):
-                                    pass
-        else:
-            raise HandoffError("unsupported or invalid archive")
+                        if info.issym():
+                            raise HandoffError(f"symbolic link archive member: {info.name}")
+                        if info.islnk():
+                            raise HandoffError(f"hardlink archive member: {info.name}")
+                        if info.isdir():
+                            kind = "directory"
+                        elif info.isfile():
+                            kind = "file"
+                        else:
+                            raise HandoffError(f"special archive member: {info.name}")
+                        normalized = _validate_normalized_archive_path(info.name)
+                        member = ArchiveMember(normalized, kind, int(info.size), None)
+                        members.append(member)
+                        if kind == "file":
+                            total_size += member.size
+                            if (
+                                limits.max_total_bytes is not None
+                                and total_size > limits.max_total_bytes
+                            ):
+                                raise HandoffError(
+                                    f"archive uncompressed file size {total_size} exceeds "
+                                    f"limit {limits.max_total_bytes}"
+                                )
+                            if (
+                                limits.max_member_bytes is not None
+                                and member.size > limits.max_member_bytes
+                            ):
+                                raise HandoffError(
+                                    f"archive member {normalized} size {member.size} exceeds "
+                                    f"limit {limits.max_member_bytes}"
+                                )
+                            if _looks_nested(normalized):
+                                nested_archives.append(normalized)
+                            source = archive.extractfile(info)
+                            if source is not None:
+                                with source:
+                                    while source.read(1024 * 1024):
+                                        pass
     except (
         zipfile.BadZipFile,
         tarfile.TarError,
@@ -467,10 +579,32 @@ def verify_manifest(manifest: dict, artifact_root: Path) -> dict:
 
 def _parse_limits(arguments: argparse.Namespace) -> ArchiveLimits:
     return ArchiveLimits(
-        max_members=arguments.max_members,
-        max_member_bytes=arguments.max_member_bytes,
-        max_total_bytes=arguments.max_total_bytes,
+        max_members=(
+            arguments.max_members
+            if arguments.max_members is not None
+            else DEFAULT_MAX_ARCHIVE_MEMBERS
+        ),
+        max_member_bytes=(
+            arguments.max_member_bytes
+            if arguments.max_member_bytes is not None
+            else DEFAULT_MAX_MEMBER_BYTES
+        ),
+        max_total_bytes=(
+            arguments.max_total_bytes
+            if arguments.max_total_bytes is not None
+            else DEFAULT_MAX_TOTAL_BYTES
+        ),
         max_compression_ratio=arguments.max_compression_ratio,
+        max_archive_bytes=(
+            arguments.max_archive_bytes
+            if arguments.max_archive_bytes is not None
+            else DEFAULT_MAX_ARCHIVE_BYTES
+        ),
+        max_metadata_bytes=(
+            arguments.max_metadata_bytes
+            if arguments.max_metadata_bytes is not None
+            else DEFAULT_MAX_ARCHIVE_METADATA_BYTES
+        ),
     )
 
 
@@ -479,6 +613,8 @@ def _add_limit_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--max-member-bytes", type=int)
     parser.add_argument("--max-total-uncompressed-bytes", dest="max_total_bytes", type=int)
     parser.add_argument("--max-compression-ratio", type=float)
+    parser.add_argument("--max-archive-bytes", type=int)
+    parser.add_argument("--max-metadata-bytes", type=int)
 
 
 def main(argv: Optional[list[str]] = None) -> int:

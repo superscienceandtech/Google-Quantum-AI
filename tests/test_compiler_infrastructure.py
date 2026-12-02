@@ -295,6 +295,29 @@ print(json.dumps({
         with self.store.open_verified(report.compilation.artifacts[0]) as artifact:
             self.assertEqual(artifact.read(), b"subprocess test artifact")
 
+    def test_subprocess_executor_supports_repeated_runs(self):
+        source = """
+import json
+
+print(json.dumps({
+    "status": "succeeded",
+    "artifacts": [],
+    "diagnostics": [],
+}))
+"""
+        executor = self.subprocess_executor(source)
+        results = []
+        for index in range(2):
+            request = CompilationRequest(f"repeat-{index}")
+            output_dir = self.store.prepare_run(request.request_id)[1]
+            context = ExecutionContext(self.root, output_dir, request.seed)
+            results.append(executor.compile(request, context))
+
+        self.assertEqual(
+            [result.status for result in results],
+            [CompilationStatus.SUCCEEDED, CompilationStatus.SUCCEEDED],
+        )
+
     def test_subprocess_timeout_is_structured_and_manifested(self):
         source = "import time; time.sleep(10)"
         report = run_compilation(
@@ -333,7 +356,7 @@ while True:
             (sys.executable, "-c", source, str(marker)),
             "python-test-compiler",
             "test-version",
-            timeout_seconds=0.15,
+            timeout_seconds=1.0,
         )
         output_dir = self.store.prepare_run("graceful-timeout")[1]
         with self.assertRaises(TimeoutError) as raised:
@@ -359,7 +382,7 @@ while True:
             (sys.executable, "-c", source, str(marker)),
             "python-test-compiler",
             "test-version",
-            timeout_seconds=0.15,
+            timeout_seconds=1.0,
         )
         output_dir = self.store.prepare_run("forced-timeout")[1]
         with self.assertRaises(TimeoutError) as raised:
@@ -367,6 +390,56 @@ while True:
 
         self.assertEqual(marker.read_text(encoding="utf-8"), "started")
         self.assertIn("SIGKILL sent", " ".join(raised.exception.cleanup_diagnostics))
+
+    def test_subprocess_interruption_terminates_and_reaps_process(self):
+        marker = Path(self.temporary_directory.name) / "interrupted-marker"
+
+        class InterruptingBackend:
+            name = "interrupting-test-backend"
+            version = "1"
+            containment_scope = "same-session-process-group"
+
+            def __init__(self):
+                self.terminations = 0
+
+            def launch(self, command, *, cwd, environment):
+                process = PosixProcessGroupBackend().launch(
+                    command, cwd=cwd, environment=environment
+                )
+                deadline = time.monotonic() + 2.0
+                while not marker.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                if not marker.exists():
+                    PosixProcessGroupBackend().terminate(process)
+                    raise AssertionError("child did not create its interruption marker")
+                process.poll = lambda: (_ for _ in ()).throw(KeyboardInterrupt())
+                return process
+
+            def terminate(self, process):
+                self.terminations += 1
+                return PosixProcessGroupBackend().terminate(process)
+
+        backend = InterruptingBackend()
+        source = """
+import pathlib
+import sys
+import time
+
+pathlib.Path(sys.argv[1]).write_text("started", encoding="utf-8")
+time.sleep(10)
+"""
+        executor = SubprocessCompilerExecutor(
+            (sys.executable, "-c", source, str(marker)),
+            "interrupted-test-compiler",
+            "test-version",
+            isolation_backend=backend,
+        )
+        output_dir = self.store.prepare_run("interrupted-process")[1]
+        with self.assertRaises(KeyboardInterrupt):
+            executor.compile(self.request, ExecutionContext(self.root, output_dir, 17))
+
+        self.assertEqual(backend.terminations, 1)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "started")
 
     def test_subprocess_timeout_kills_the_direct_child(self):
         marker = Path(self.temporary_directory.name) / "child-marker"
@@ -479,10 +552,12 @@ import sys
 import time
 
 marker = pathlib.Path(sys.argv[1])
-time.sleep(0.3)
+marker.write_text("started", encoding="utf-8")
+time.sleep(1.5)
 marker.write_text("survived", encoding="utf-8")
 """
         parent_source = """
+import pathlib
 import subprocess
 import sys
 import time
@@ -491,18 +566,24 @@ subprocess.Popen(
     [sys.executable, "-c", sys.argv[2], sys.argv[1]],
     start_new_session=True,
 )
+while not pathlib.Path(sys.argv[1]).exists():
+    time.sleep(0.01)
 time.sleep(10)
 """
         executor = SubprocessCompilerExecutor(
             (sys.executable, "-c", parent_source, str(marker), child_source),
             "python-test-compiler",
             "test-version",
-            timeout_seconds=0.15,
+            timeout_seconds=0.75,
         )
         output_dir = self.store.prepare_run("detached-child")[1]
         with self.assertRaises(TimeoutError):
             executor.compile(self.request, ExecutionContext(self.root, output_dir, 17))
 
+        deadline = time.monotonic() + 3.0
+        while not marker.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(marker.exists(), "detached child did not reach its completion marker")
         self.assertEqual(marker.read_text(encoding="utf-8"), "survived")
 
     def test_subprocess_nonzero_exit_reports_bounded_stderr(self):

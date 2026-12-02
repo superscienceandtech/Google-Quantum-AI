@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "invsqrt-opt"
+version = "0.1.0"
+description = "Local infrastructure for verifiable quantum circuit compilation"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+test = ["build==1.6.1", "pytest==9.1.1", "setuptools==84.2.1"]
+
+[tool.setuptools.packages.find]
+where = ["src", "."]
+include = ["invsqrt_opt*", "quantum_compiler*", "tools*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

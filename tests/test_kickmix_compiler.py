@@ -16,6 +16,7 @@ from tools.kickmix_compiler import (
     KmxSyntaxError,
     Wire,
     WireKind,
+    _read_kmx_path,
     compile_kmx,
     main,
     parse_kmx,
@@ -393,7 +394,10 @@ class KickmixCompilerTests(unittest.TestCase):
             self.assertEqual(output.read_text(encoding="utf-8"), source_text)
             self.assertEqual(record["canceled_pairs"], 0)
 
-    @unittest.skipUnless(hasattr(os, "O_NOFOLLOW"), "no-follow file open is required")
+    @unittest.skipUnless(
+        (os.name == "posix" and hasattr(os, "O_NOFOLLOW")) or os.name == "nt",
+        "no secure no-follow implementation is available",
+    )
     def test_cli_rejects_symlink_input(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
@@ -401,13 +405,65 @@ class KickmixCompilerTests(unittest.TestCase):
             link = root / "link.kmx"
             output = root / "output.kmx"
             source.write_text("X q0\n", encoding="ascii")
-            link.symlink_to(source)
+            try:
+                link.symlink_to(source)
+            except (NotImplementedError, OSError) as error:
+                self.skipTest(f"symlink creation is unavailable: {error}")
 
             with contextlib.redirect_stderr(io.StringIO()):
                 status = main([str(link), str(output)])
             self.assertEqual(status, 2)
             self.assertFalse(output.exists())
 
+    def test_cli_fails_closed_on_unsupported_file_safety_platform(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "input.kmx"
+            output = root / "output.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+
+            with patch("tools.kickmix_compiler.os.name", "unsupported"), patch(
+                "tools.kickmix_compiler.os.open"
+            ) as open_file:
+                with self.assertRaisesRegex(OSError, "safe no-follow"):
+                    _read_kmx_path(source)
+            open_file.assert_not_called()
+            self.assertFalse(output.exists())
+
+    @unittest.skipUnless(
+        os.name == "nt",
+        "Windows does not support POSIX directory fsync",
+    )
+    def test_windows_publication_does_not_attempt_directory_fsync(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "input.kmx"
+            output = root / "output.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+            real_fsync = os.fsync
+            calls = 0
+
+            def reject_second_fsync(descriptor):
+                nonlocal calls
+                calls += 1
+                if calls > 1:
+                    raise AssertionError("Windows directory fsync was attempted")
+                return real_fsync(descriptor)
+
+            with patch(
+                "tools.kickmix_compiler.os.fsync",
+                side_effect=reject_second_fsync,
+            ):
+                status = main([str(source), str(output)])
+
+            self.assertEqual(status, 0)
+            self.assertEqual(calls, 1)
+            self.assertEqual(output.read_text(encoding="ascii"), "X q0\n")
+
+    @unittest.skipUnless(
+        os.name == "posix" and hasattr(os, "O_DIRECTORY"),
+        "directory fsync is available only on supported POSIX platforms",
+    )
     def test_cli_reports_output_that_was_published_before_directory_sync_failure(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

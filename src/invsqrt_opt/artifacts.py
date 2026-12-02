@@ -381,6 +381,30 @@ def _tracking_status(
     except ValueError:
         return TrackingStatus.EXTERNAL
     try:
+        repository_result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repository_root),
+                "rev-parse",
+                "--show-toplevel",
+            ],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return TrackingStatus.UNKNOWN
+    if repository_result.returncode != 0:
+        return TrackingStatus.UNKNOWN
+    try:
+        git_root = Path(repository_result.stdout.strip()).resolve()
+    except (OSError, RuntimeError):
+        return TrackingStatus.UNKNOWN
+    if git_root != repository_root.resolve():
+        return TrackingStatus.UNKNOWN
+    try:
         result = subprocess.run(
             [
                 "git",

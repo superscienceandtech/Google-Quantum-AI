@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -50,6 +51,35 @@ def test_manifest_discovers_artifacts_without_copying_or_executing_them(tmp_path
     assert record.provenance_status == ProvenanceStatus.LOCAL_UNVERIFIED
     assert not manifest.to_dict().get("repository_root")
     json.dumps(manifest.to_dict())
+
+
+def test_manifest_tracking_is_unknown_when_root_is_nested_in_a_git_repository(
+    tmp_path,
+):
+    repository = tmp_path / "repository"
+    repository.mkdir()
+    artifact_root = repository / "nested"
+    artifact_root.mkdir()
+    (artifact_root / "circuit.kmb").write_bytes(b"opaque circuit bytes")
+    subprocess.run(
+        ["git", "-C", str(repository), "init", "--quiet"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    manifest = ArtifactManifest.discover(
+        artifact_root,
+        declarations=(
+            ArtifactDeclaration(
+                role="sample_submission",
+                relative_path="circuit.kmb",
+                provenance="test fixture",
+            ),
+        ),
+    )
+
+    assert manifest.artifacts[0].tracking_status == TrackingStatus.UNKNOWN
 
 
 def test_manifest_records_missing_artifact_and_unknown_sdk_api(tmp_path):

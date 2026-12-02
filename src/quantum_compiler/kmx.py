@@ -20,8 +20,8 @@ try:
     )
 except ImportError as error:
     raise ImportError(
-        "the KMX compatibility adapter requires "
-        "submission/candidates/compiler-srijon on PYTHONPATH"
+        "the KMX compatibility adapter requires the packaged "
+        "tools.kickmix_compiler compatibility module"
     ) from error
 
 

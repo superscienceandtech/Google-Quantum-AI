@@ -591,10 +591,15 @@ def compile_kmx(text: str, *, optimize: bool = True) -> CompilationOutcome:
 
 
 def _read_kmx_path(path: Path) -> str:
-    if not hasattr(os, "O_NOFOLLOW"):
+    if os.name == "posix":
+        if not hasattr(os, "O_NOFOLLOW"):
+            raise OSError("safe no-follow input opening is unavailable on this platform")
+        flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0)
+        descriptor = os.open(path, flags)
+    elif os.name == "nt":
+        descriptor = _open_windows_no_follow(path)
+    else:
         raise OSError("safe no-follow input opening is unavailable on this platform")
-    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0)
-    descriptor = os.open(path, flags)
     try:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
@@ -637,9 +642,88 @@ def _read_kmx_path(path: Path) -> str:
         os.close(descriptor)
 
 
+def _open_windows_no_follow(path: Path) -> int:
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    class FileAttributeTagInfo(ctypes.Structure):
+        _fields_ = [
+            ("file_attributes", wintypes.DWORD),
+            ("reparse_tag", wintypes.DWORD),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    create_file.restype = wintypes.HANDLE
+    get_file_info = kernel32.GetFileInformationByHandleEx
+    get_file_info.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.POINTER(FileAttributeTagInfo),
+        wintypes.DWORD,
+    ]
+    get_file_info.restype = wintypes.BOOL
+    get_file_type = kernel32.GetFileType
+    get_file_type.argtypes = [wintypes.HANDLE]
+    get_file_type.restype = wintypes.DWORD
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = [wintypes.HANDLE]
+    close_handle.restype = wintypes.BOOL
+
+    handle = create_file(
+        str(path),
+        0x80000000,
+        0x00000001,
+        None,
+        3,
+        0x00200000,
+        None,
+    )
+    invalid_handle = ctypes.c_void_p(-1).value
+    if handle == invalid_handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    try:
+        attributes = FileAttributeTagInfo()
+        if not get_file_info(
+            handle,
+            9,
+            ctypes.byref(attributes),
+            ctypes.sizeof(attributes),
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if attributes.file_attributes & 0x00000400:
+            raise ValueError("input must not be a reparse point")
+        if attributes.file_attributes & 0x00000010:
+            raise ValueError("input must be a regular file")
+        if get_file_type(handle) != 1:
+            raise ValueError("input must be a regular file")
+        descriptor = msvcrt.open_osfhandle(
+            handle,
+            os.O_RDONLY | os.O_BINARY,
+        )
+        handle = None
+        return descriptor
+    finally:
+        if handle is not None:
+            close_handle(handle)
+
+
 def _write_exclusive(path: Path, content: bytes) -> None:
     if not path.name or path.name in {".", ".."}:
         raise ValueError("output must name a file")
+    if os.name not in {"posix", "nt"}:
+        raise OSError("safe output publication is unavailable on this platform")
     temporary_descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=path.parent or Path(".")
     )
@@ -654,14 +738,15 @@ def _write_exclusive(path: Path, content: bytes) -> None:
         published = True
         os.unlink(temporary_name)
         temporary_exists = False
-        directory_descriptor = os.open(
-            path.parent or Path("."),
-            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
-        )
-        try:
-            os.fsync(directory_descriptor)
-        finally:
-            os.close(directory_descriptor)
+        if os.name == "posix":
+            directory_descriptor = os.open(
+                path.parent or Path("."),
+                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
+            )
+            try:
+                os.fsync(directory_descriptor)
+            finally:
+                os.close(directory_descriptor)
     except OSError as error:
         if published:
             raise _OutputPublicationUncertain(

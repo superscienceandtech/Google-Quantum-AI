@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,10 +9,11 @@ description = "Foundational experiment infrastructure for INVSQRT optimization"
 requires-python = ">=3.10"
 
 [project.optional-dependencies]
-test = ["pytest>=7"]
+test = ["build==1.6.1", "pytest==9.1.1", "setuptools==84.2.1"]
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "."]
+include = ["invsqrt_opt*", "quantum_compiler*", "tools*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -82,6 +82,31 @@ Relevant historical findings reconcile as follows:
 | P033 | Its reference arithmetic and EEA are independently implemented for finite differential tests; those tests strengthen evidence but do not establish universal source refinement. |
 | P034-A | Abstract Bézout invariance was proved by induction; universal Python source refinement remained the open proof gap. |
 
+### P033 attachment reconciliation
+
+The attached P033 report snapshot and the live repository report
+`docs/research/DQI_P033_PRODUCTION_FIELD_DIFFERENTIAL_VALIDATION_REPORT.md`
+have the same SHA-256 (`cb0c924c36209a858311569f70366f564f6ff99e6cc5c76905e73cb978182c3b`)
+and are byte-identical. P033 therefore established the following EEA-specific
+finite evidence:
+
+- five EEA inputs: weights 1, 17, and 35; `S(z)=z^35`; and a deterministic
+  dense 70-coefficient tuple;
+- independent quotient, remainder, `s2`, `t2`, and final-six-register
+  comparisons at every active P033 EEA step;
+- 15 end-to-end patterns covering zero and two patterns each at weights
+  1, 2, 3, 10, 17, 34, and 35;
+- independent P033 end-to-end syndrome, locator, evaluator, root,
+  magnitude, error-vector, and final-syndrome reconstruction checks.
+
+P033 did **not** add weights 2 and 34 to its committed five-case EEA trace
+comparison. The P034-B table below is therefore not a restatement of P033's
+committed unittest coverage: it records a separate ephemeral P034-B harness
+that reused P033's independent reference functions to add both P034-A's
+requested weight-2 and weight-34 cases. P033's weight-35, weight-17,
+weight-1, off-promise, and dense-tuple evidence remains the repository
+recorded P033 evidence.
+
 ## 3. Assumptions and representation relation
 
 Assumptions for the conditional source theorem:

@@ -32,3 +32,59 @@ def compute_dqi_syndrome(error_symbols: Sequence[int]) -> tuple[int, ...]:
             value = add(multiply(value, evaluation_point), coefficient)
         syndromes.append(value)
     return tuple(syndromes)
+
+
+def compute_dqi_syndrome_sparse(
+    nonzero_symbols: Sequence[Sequence[int]],
+) -> tuple[int, ...]:
+    """Compute DQI syndromes from sparse ``(position, value)`` entries.
+
+    Positions are unique integer indices in ``0..4094``. Values follow the
+    field-element validation contract; zero-valued entries are accepted but
+    contribute nothing. An empty sequence represents the zero vector, unlike
+    the fixed-length dense input required by :func:`compute_dqi_syndrome`.
+    """
+    if isinstance(nonzero_symbols, (str, bytes)) or not isinstance(
+        nonzero_symbols, Sequence
+    ):
+        raise TypeError("sparse symbols must be a non-string sequence of pairs")
+
+    entries = tuple(nonzero_symbols)
+    validated_entries: list[tuple[int, int]] = []
+    seen_positions: set[int] = set()
+    for entry in entries:
+        if (
+            isinstance(entry, (str, bytes))
+            or not isinstance(entry, Sequence)
+            or len(entry) != 2
+        ):
+            raise TypeError("each sparse symbol must be a (position, value) pair")
+
+        position, value = entry
+        if type(position) is not int:
+            raise TypeError("sparse positions must be integers")
+        if not 0 <= position < DQI_ERROR_SYMBOL_COUNT:
+            raise ValueError(
+                f"sparse position must be in [0, {DQI_ERROR_SYMBOL_COUNT - 1}]"
+            )
+        if position in seen_positions:
+            raise ValueError(f"duplicate sparse position: {position}")
+        seen_positions.add(position)
+        validated_entries.append((position, validate_element(value)))
+
+    syndromes = [0] * DQI_SYNDROME_COUNT
+    for position, value in validated_entries:
+        if value == 0:
+            continue
+
+        point = power(_ALPHA, position)
+        contribution = multiply(value, point)
+        for syndrome_index in range(DQI_SYNDROME_COUNT):
+            syndromes[syndrome_index] = add(
+                syndromes[syndrome_index],
+                contribution,
+            )
+            if syndrome_index + 1 < DQI_SYNDROME_COUNT:
+                contribution = multiply(contribution, point)
+
+    return tuple(syndromes)

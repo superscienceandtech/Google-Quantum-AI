@@ -21,6 +21,7 @@ from .syndrome import (
     DQI_ERROR_SYMBOL_COUNT,
     DQI_SYNDROME_COUNT,
     compute_dqi_syndrome,
+    compute_dqi_syndrome_sparse,
 )
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "NoDecodingSolution",
     "add",
     "compute_dqi_syndrome",
+    "compute_dqi_syndrome_sparse",
     "decode_error",
     "inverse",
     "multiply",

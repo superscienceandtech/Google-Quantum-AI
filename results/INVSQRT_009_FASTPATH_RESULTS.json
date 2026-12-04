@@ -1,0 +1,1831 @@
+{
+  "benchmarks": {
+    "p002_historical_387": {
+      "candidate_order_per_repetition": [
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ]
+      ],
+      "input_count": 387,
+      "output_checksums_match": true,
+      "paired_relative_latency_percent": {
+        "C04_OPS": {
+          "bootstrap_median_95_percent_interval": [
+            4.5044068327395825,
+            7.8286645140851485
+          ],
+          "mean_percent": 5.881392686148832,
+          "median_percent": 5.115594814862923,
+          "observations_percent": [
+            3.8365883305289117,
+            9.77658003908779,
+            8.481096275766497,
+            8.218183432052406,
+            5.329102069227298,
+            12.642633500282496,
+            4.136408350185938,
+            6.368403969156811,
+            4.628227318385303,
+            8.772890791559185,
+            4.380586347093862,
+            7.8286645140851485,
+            -7.638649671376663,
+            2.980865621422346,
+            9.114276167933234,
+            5.023888735894322,
+            3.8047544122309596,
+            4.66046992903979,
+            1.406294380136286,
+            9.814837148074584,
+            11.671245634103911,
+            4.738821898271461,
+            3.230646362918388,
+            4.753946898872141,
+            7.435409957208239,
+            4.324397330202023,
+            5.2073008938315235,
+            9.476627063216657,
+            4.251559589610321,
+            7.785723295463787
+          ]
+        },
+        "C05_FASTPATH": {
+          "bootstrap_median_95_percent_interval": [
+            -20.64181864674439,
+            -18.68972633347699
+          ],
+          "mean_percent": -18.860191593785824,
+          "median_percent": -19.10863736843571,
+          "observations_percent": [
+            -18.525207741906545,
+            -0.7127293439619375,
+            -20.17752585505993,
+            -22.76977984205567,
+            -19.138157473069672,
+            -20.508898397450693,
+            -18.84114965005249,
+            -19.953042130648836,
+            -18.933323508642165,
+            -20.238344310022782,
+            -16.341499669281156,
+            -14.951125462548266,
+            -23.575859331139505,
+            -5.627055782623236,
+            -22.9291441117342,
+            -18.838283658644784,
+            -21.923109462859724,
+            -25.60716925796106,
+            -18.408427436165866,
+            -16.113513799917257,
+            -19.07911726380175,
+            -20.90475869355736,
+            -18.561420515839334,
+            -17.349264209652972,
+            -20.77473889603809,
+            -18.69728159933083,
+            -21.544259865734162,
+            -24.33609986404306,
+            -21.763289612208215,
+            -18.682171067623155
+          ]
+        }
+      },
+      "raw_seconds": {
+        "C03": [
+          0.021044374001576216,
+          0.021462004000568413,
+          0.022155307999128127,
+          0.02238972899976943,
+          0.021590672999082017,
+          0.02192630199897394,
+          0.021682747999875573,
+          0.021524828000110574,
+          0.021031399999628775,
+          0.021082776998810004,
+          0.021133243999429396,
+          0.02128409000033571,
+          0.02408357599961164,
+          0.02267599700098799,
+          0.023033568000755622,
+          0.02151452900034201,
+          0.022115776999271475,
+          0.023265465000804397,
+          0.021929619000729872,
+          0.021061296998595935,
+          0.021836460999111296,
+          0.02186408399938955,
+          0.021961859001748962,
+          0.021664082998540835,
+          0.021753703000285896,
+          0.02163654099967971,
+          0.021709481001380482,
+          0.02277349299947673,
+          0.021586901999398833,
+          0.02105001599920797
+        ],
+        "C04_OPS": [
+          0.02185175999875355,
+          0.023560253999676206,
+          0.024034321000726777,
+          0.024229757998909918,
+          0.022741262000636198,
+          0.024698364000869333,
+          0.0225796349986922,
+          0.022895616000823793,
+          0.022004780999850482,
+          0.022932346000743564,
+          0.022059004000766436,
+          0.022950350001337938,
+          0.022243916000661557,
+          0.023351937999905203,
+          0.025132910999673186,
+          0.02259539499937091,
+          0.022957228000450414,
+          0.024349745001018164,
+          0.022238014000322437,
+          0.023128429000280448,
+          0.024385048000112874,
+          0.022900183999809087,
+          0.02267136900081823,
+          0.022693982000419055,
+          0.023371179999230662,
+          0.022572191001017927,
+          0.022839958999611554,
+          0.024931652000304894,
+          0.022504682001454057,
+          0.02268891199855716
+        ],
+        "C05_FASTPATH": [
+          0.01714585999980045,
+          0.021309038000254077,
+          0.017684914999335888,
+          0.01729163699928904,
+          0.017458616001022165,
+          0.017429458999686176,
+          0.017597469000975252,
+          0.017229970000698813,
+          0.017049456999302492,
+          0.01681597199967655,
+          0.017679755001154263,
+          0.01810187900082383,
+          0.018405666000035126,
+          0.021400006000476424,
+          0.01775216799978807,
+          0.017461560999436188,
+          0.017267310999159236,
+          0.017307837999396725,
+          0.01789272099995287,
+          0.01766758200028562,
+          0.017670256998826517,
+          0.01729344999876048,
+          0.017885425999338622,
+          0.017905524000525475,
+          0.017234428001756896,
+          0.017591096000614925,
+          0.017032333998940885,
+          0.017231313000593218,
+          0.0168888819989661,
+          0.017117416000473895
+        ]
+      },
+      "raw_seconds_per_input": {
+        "C03": [
+          5.437822739425379e-05,
+          5.545737467847135e-05,
+          5.7248857878884045e-05,
+          5.785459689862902e-05,
+          5.5789852710806246e-05,
+          5.66571111084598e-05,
+          5.60277726094976e-05,
+          5.561971059460097e-05,
+          5.434470284141802e-05,
+          5.447745994524549e-05,
+          5.4607865631600505e-05,
+          5.499764857967884e-05,
+          6.223146253129623e-05,
+          5.8594307496093e-05,
+          5.9518263567843984e-05,
+          5.559309819209821e-05,
+          5.714671059243275e-05,
+          6.011748062223358e-05,
+          5.666568217242861e-05,
+          5.442195606872335e-05,
+          5.6424963821993015e-05,
+          5.6496341083693925e-05,
+          5.674898966860197e-05,
+          5.597954263188846e-05,
+          5.6211118863787846e-05,
+          5.590837467617496e-05,
+          5.6096850132766104e-05,
+          5.884623514076675e-05,
+          5.578010852557838e-05,
+          5.43928061995038e-05
+        ],
+        "C04_OPS": [
+          5.6464496120810206e-05,
+          6.0879209301488905e-05,
+          6.210418863236893e-05,
+          6.260919379563286e-05,
+          5.876295090603669e-05,
+          6.382006201775021e-05,
+          5.834531007414005e-05,
+          5.916179845174107e-05,
+          5.685989922441985e-05,
+          5.925670801225727e-05,
+          5.7000010337897764e-05,
+          5.930322997761741e-05,
+          5.7477819123156475e-05,
+          6.034092506435453e-05,
+          6.494292247977567e-05,
+          5.838603359010571e-05,
+          5.932100258514319e-05,
+          6.29192377287291e-05,
+          5.7462568476285366e-05,
+          5.9763382429665244e-05,
+          6.301045994861208e-05,
+          5.917360206669015e-05,
+          5.858234883932359e-05,
+          5.8640780362839934e-05,
+          6.0390645992844086e-05,
+          5.832607493803082e-05,
+          5.9017981911140966e-05,
+          6.442287338580076e-05,
+          5.815163307869265e-05,
+          5.862767958283504e-05
+        ],
+        "C05_FASTPATH": [
+          4.430454780310194e-05,
+          5.5062113695746966e-05,
+          4.5697454778645704e-05,
+          4.468123255630243e-05,
+          4.511270284501851e-05,
+          4.503736175629503e-05,
+          4.547149612655104e-05,
+          4.452188630671528e-05,
+          4.40554444426421e-05,
+          4.345212403017196e-05,
+          4.5684121450011016e-05,
+          4.677488113907966e-05,
+          4.7559860465207045e-05,
+          5.529717312784605e-05,
+          4.587123514157124e-05,
+          4.512031266004183e-05,
+          4.461837467483007e-05,
+          4.472309560567629e-05,
+          4.623442118850871e-05,
+          4.56526666674047e-05,
+          4.5659578808337256e-05,
+          4.468591730945861e-05,
+          4.6215571057722537e-05,
+          4.626750387732681e-05,
+          4.453340568929431e-05,
+          4.545502842536156e-05,
+          4.4011198963671536e-05,
+          4.452535659068015e-05,
+          4.364052196115271e-05,
+          4.423104909683177e-05
+        ]
+      },
+      "repetitions_per_candidate": 30,
+      "stage_equivalence_prechecks": 774,
+      "statistics_seconds": {
+        "C03": {
+          "count": 30,
+          "interquartile_range": 0.0006021622493790346,
+          "maximum": 0.02408357599961164,
+          "mean": 0.021860797599886912,
+          "median": 0.021696114500628028,
+          "minimum": 0.021031399999628775,
+          "q1": 0.021475135250511812,
+          "q3": 0.022077297499890847,
+          "sample_standard_deviation": 0.0007204228582813147
+        },
+        "C04_OPS": {
+          "count": 30,
+          "interquartile_range": 0.000929410500702943,
+          "maximum": 0.025132910999673186,
+          "mean": 0.023136472866826806,
+          "median": 0.02289790000031644,
+          "minimum": 0.02185175999875355,
+          "q1": 0.022583574998861877,
+          "q3": 0.02351298549956482,
+          "sample_standard_deviation": 0.0008916615528155844
+        },
+        "C05_FASTPATH": {
+          "count": 30,
+          "interquartile_range": 0.0005032629987908877,
+          "maximum": 0.021400006000476424,
+          "mean": 0.017726633533311543,
+          "median": 0.017460088500229176,
+          "minimum": 0.01681597199967655,
+          "q1": 0.017232091750884138,
+          "q3": 0.017735354749675025,
+          "sample_standard_deviation": 0.0010499329727674746
+        }
+      },
+      "statistics_seconds_per_input": {
+        "C03": {
+          "count": 30,
+          "interquartile_range": 1.5559748045969885e-06,
+          "maximum": 6.223146253129623e-05,
+          "mean": 5.6487849095315024e-05,
+          "median": 5.6062311371131853e-05,
+          "minimum": 5.434470284141802e-05,
+          "q1": 5.5491305556878066e-05,
+          "q3": 5.7047280361475055e-05,
+          "sample_standard_deviation": 1.861557773336731e-06
+        },
+        "C04_OPS": {
+          "count": 30,
+          "interquartile_range": 2.4015775211962297e-06,
+          "maximum": 6.494292247977567e-05,
+          "mean": 5.978416761453955e-05,
+          "median": 5.916770025921561e-05,
+          "minimum": 5.6464496120810206e-05,
+          "q1": 5.835549095313147e-05,
+          "q3": 6.07570684743277e-05,
+          "sample_standard_deviation": 2.3040350201953087e-06
+        },
+        "C05_FASTPATH": {
+          "count": 30,
+          "interquartile_range": 1.3004211855061678e-06,
+          "maximum": 5.529717312784605e-05,
+          "mean": 4.580525460804016e-05,
+          "median": 4.511650775253017e-05,
+          "minimum": 4.345212403017196e-05,
+          "q1": 4.452736886533369e-05,
+          "q3": 4.582779005083986e-05,
+          "sample_standard_deviation": 2.7130050975903734e-06
+        }
+      },
+      "timed_wrapper": "Same _timed_batch callable for all three bound evaluator functions; candidate resolution, input construction, correctness prechecks, and checksums are outside the timed interval.",
+      "unique_input_count": 387,
+      "warmups_per_candidate": 3
+    },
+    "stratified_random_4096": {
+      "candidate_order_per_repetition": [
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C05_FASTPATH",
+          "C04_OPS",
+          "C03"
+        ],
+        [
+          "C05_FASTPATH",
+          "C03",
+          "C04_OPS"
+        ],
+        [
+          "C04_OPS",
+          "C05_FASTPATH",
+          "C03"
+        ],
+        [
+          "C03",
+          "C04_OPS",
+          "C05_FASTPATH"
+        ],
+        [
+          "C04_OPS",
+          "C03",
+          "C05_FASTPATH"
+        ],
+        [
+          "C03",
+          "C05_FASTPATH",
+          "C04_OPS"
+        ]
+      ],
+      "input_count": 4096,
+      "output_checksums_match": true,
+      "paired_relative_latency_percent": {
+        "C04_OPS": {
+          "bootstrap_median_95_percent_interval": [
+            3.0322052102278785,
+            5.666105346146033
+          ],
+          "mean_percent": 2.832293465613953,
+          "median_percent": 3.8616903159014337,
+          "observations_percent": [
+            -0.17190280049687034,
+            3.904113392705355,
+            2.212851267641236,
+            9.317102774863928,
+            6.868628092625584,
+            2.9713069129952308,
+            9.664052226001907,
+            4.334319734064396,
+            3.6482285784128266,
+            -21.079297892371173,
+            0.7260788565958354,
+            -0.4362956575957755,
+            -17.945560574347,
+            -0.6860513788302991,
+            3.444879948048607,
+            22.47449931092207,
+            6.407653804590097,
+            4.136132517477842,
+            5.775495703880296,
+            5.556714988411771,
+            3.093103507460526,
+            -9.265151801978966,
+            6.02828925426091,
+            3.3543501933431585,
+            8.59068466296511,
+            4.599245650191119,
+            6.746006671317106,
+            3.8192672390975124,
+            8.062376226555322,
+            -1.182317440389069
+          ]
+        },
+        "C05_FASTPATH": {
+          "bootstrap_median_95_percent_interval": [
+            -22.03192643531367,
+            -19.375418942430635
+          ],
+          "mean_percent": -21.046396819210763,
+          "median_percent": -20.517419246431302,
+          "observations_percent": [
+            -24.13602720873599,
+            -20.371897462076095,
+            -24.50500008814023,
+            -23.170769300419725,
+            -19.66760083925372,
+            -21.93073708821408,
+            -20.94500518845419,
+            -17.72250067504677,
+            -4.083685353209344,
+            -19.016674649086497,
+            -23.711451770542602,
+            -21.71406071682995,
+            -29.524326009015834,
+            -38.091670683732445,
+            -20.483234827087948,
+            -25.672230346855518,
+            -20.131607810144768,
+            -18.577788906140803,
+            -22.13311578241326,
+            -17.217212745440936,
+            -18.956302752020626,
+            -27.5071805589868,
+            -20.551603665774653,
+            -21.232749540301445,
+            -19.6108138460676,
+            -18.2112028254676,
+            -17.31564602427943,
+            -13.73877203184498,
+            -19.14002403879367,
+            -22.32101184194536
+          ]
+        }
+      },
+      "raw_seconds": {
+        "C03": [
+          0.23347728899898357,
+          0.22805866799899377,
+          0.23926438600028632,
+          0.23528777700084902,
+          0.22401109499878658,
+          0.23342368200064811,
+          0.23035056600019743,
+          0.23262965399953828,
+          0.23354304199892795,
+          0.30821440699946834,
+          0.2369483679995028,
+          0.2387250440006028,
+          0.3124325750013668,
+          0.296700373000931,
+          0.23025844499898085,
+          0.24249835000046005,
+          0.22418456800005515,
+          0.2242797580001934,
+          0.2277168000000529,
+          0.2216169629991782,
+          0.22643535799943493,
+          0.2571046379998734,
+          0.22458958800052642,
+          0.22958249899966177,
+          0.22409517699998105,
+          0.22225616499963508,
+          0.22224273900064873,
+          0.22273599799882504,
+          0.21937466700001096,
+          0.23443162600051437
+        ],
+        "C04_OPS": [
+          0.23307593500067014,
+          0.23696233699956792,
+          0.24455895099890768,
+          0.2572097810007108,
+          0.2393975840004714,
+          0.24035941600050137,
+          0.2526117650013475,
+          0.242712567000126,
+          0.2420632260000275,
+          0.2432449740008451,
+          0.2386688000005961,
+          0.23768349700003455,
+          0.2563647980005044,
+          0.2946648560009635,
+          0.23819057199943927,
+          0.29699864000031084,
+          0.23854953900081455,
+          0.23355626600096002,
+          0.24086857400106965,
+          0.23393158599901653,
+          0.23343923799984623,
+          0.2332835029992566,
+          0.238128498000151,
+          0.237283499998739,
+          0.24334648700096295,
+          0.2324782720006624,
+          0.23723524900015036,
+          0.23124288100007107,
+          0.23706147799930477,
+          0.2316599000005226
+        ],
+        "C05_FASTPATH": [
+          0.17712514699996973,
+          0.1815987900008622,
+          0.18063264800002798,
+          0.18076978899989626,
+          0.17995348699878377,
+          0.18223214799945708,
+          0.1821036279998225,
+          0.19140186199911113,
+          0.22400587899937818,
+          0.24960227599876816,
+          0.1807644700002129,
+          0.18688814300003287,
+          0.22018896299960034,
+          0.18368224400001054,
+          0.18309406700063846,
+          0.18024361500101804,
+          0.17905260999941675,
+          0.18261353799971403,
+          0.17731597700003476,
+          0.18346069899962458,
+          0.18351158599944029,
+          0.1863824009997188,
+          0.17843282600006205,
+          0.18083582199869852,
+          0.18014828900049906,
+          0.1817806439994456,
+          0.18375997300063318,
+          0.19213480700091168,
+          0.1773863030011853,
+          0.1821041149996745
+        ]
+      },
+      "raw_seconds_per_input": {
+        "C03": [
+          5.700129125951747e-05,
+          5.567838574194184e-05,
+          5.841415673835115e-05,
+          5.7443304931847905e-05,
+          5.469020873993813e-05,
+          5.698820361343948e-05,
+          5.623793115239195e-05,
+          5.6794349120981025e-05,
+          5.701734423801952e-05,
+          7.524765795885457e-05,
+          5.7848722656128615e-05,
+          5.8282481445459666e-05,
+          7.627748413119306e-05,
+          7.243661450218042e-05,
+          5.621544067357931e-05,
+          5.920369873058107e-05,
+          5.4732560546888465e-05,
+          5.4755800293015966e-05,
+          5.5594921875012915e-05,
+          5.4105703857221243e-05,
+          5.528206982408079e-05,
+          6.276968701168784e-05,
+          5.483144238294102e-05,
+          5.60504147948393e-05,
+          5.4710736572261e-05,
+          5.426175903311403e-05,
+          5.4258481201330255e-05,
+          5.4378905761431895e-05,
+          5.355826831054955e-05,
+          5.723428369153183e-05
+        ],
+        "C04_OPS": [
+          5.6903304443522984e-05,
+          5.785213305653514e-05,
+          5.9706775146217694e-05,
+          6.279535668962666e-05,
+          5.844667578136509e-05,
+          5.8681498046997405e-05,
+          6.167279418978211e-05,
+          5.925599780276514e-05,
+          5.9097467285162963e-05,
+          5.9385979980675074e-05,
+          5.826875000014553e-05,
+          5.802819750977406e-05,
+          6.258906201184189e-05,
+          7.193966210961023e-05,
+          5.81519951170506e-05,
+          7.250943359382589e-05,
+          5.823963354512074e-05,
+          5.702057275414063e-05,
+          5.8805804199479894e-05,
+          5.7112203613041146e-05,
+          5.699200146480621e-05,
+          5.695398022442788e-05,
+          5.813684033206812e-05,
+          5.7930541991879636e-05,
+          5.941076342796947e-05,
+          5.675739062516172e-05,
+          5.7918761962927334e-05,
+          5.6455781494157975e-05,
+          5.7876337402174016e-05,
+          5.655759277356509e-05
+        ],
+        "C05_FASTPATH": [
+          4.3243444091789485e-05,
+          4.433564209005425e-05,
+          4.409976757813183e-05,
+          4.41332492675528e-05,
+          4.3933956786812445e-05,
+          4.449027050767995e-05,
+          4.445889355464416e-05,
+          4.672897021462674e-05,
+          5.4688935302582564e-05,
+          6.093805566376176e-05,
+          4.4131950683645726e-05,
+          4.56269880371174e-05,
+          5.37570710448243e-05,
+          4.4844297851565074e-05,
+          4.470069995132775e-05,
+          4.400478881860792e-05,
+          4.3714016113138854e-05,
+          4.458338330071143e-05,
+          4.329003344727411e-05,
+          4.479020971670522e-05,
+          4.48026333006446e-05,
+          4.5503515869071975e-05,
+          4.35627016601714e-05,
+          4.4149370605151006e-05,
+          4.3981515869262466e-05,
+          4.438004003892715e-05,
+          4.486327465835771e-05,
+          4.690791186545695e-05,
+          4.3307202881148754e-05,
+          4.4459012451092406e-05
+        ]
+      },
+      "repetitions_per_candidate": 30,
+      "stage_equivalence_prechecks": 8192,
+      "statistics_seconds": {
+        "C03": {
+          "count": 30,
+          "interquartile_range": 0.012324854749749647,
+          "maximum": 0.3124325750013668,
+          "mean": 0.2378823421665705,
+          "median": 0.23030450549958914,
+          "minimum": 0.21937466700001096,
+          "q1": 0.2242083655000897,
+          "q3": 0.23653322024983936,
+          "sample_standard_deviation": 0.024377978843703515
+        },
+        "C04_OPS": {
+          "count": 30,
+          "interquartile_range": 0.008422598501510947,
+          "maximum": 0.29699864000031084,
+          "mean": 0.24322775566688506,
+          "median": 0.2383700555001269,
+          "minimum": 0.23124288100007107,
+          "q1": 0.23468927374915438,
+          "q3": 0.24311187225066533,
+          "sample_standard_deviation": 0.015722949709204466
+        },
+        "C05_FASTPATH": {
+          "count": 30,
+          "interquartile_range": 0.003399667499706993,
+          "maximum": 0.24960227599876816,
+          "mean": 0.18710689153322163,
+          "median": 0.1821038714997485,
+          "minimum": 0.17712514699996973,
+          "q1": 0.18034087325077053,
+          "q3": 0.18374054075047752,
+          "sample_standard_deviation": 0.01593340674162101
+        }
+      },
+      "statistics_seconds_per_input": {
+        "C03": {
+          "count": 30,
+          "interquartile_range": 3.0089977416380975e-06,
+          "maximum": 7.627748413119306e-05,
+          "mean": 5.807674369301038e-05,
+          "median": 5.622668591298563e-05,
+          "minimum": 5.355826831054955e-05,
+          "q1": 5.473837048342034e-05,
+          "q3": 5.774736822505844e-05,
+          "sample_standard_deviation": 5.9516549911385534e-06
+        },
+        "C04_OPS": {
+          "count": 30,
+          "interquartile_range": 2.056298462282946e-06,
+          "maximum": 7.250943359382589e-05,
+          "mean": 5.938177628586061e-05,
+          "median": 5.819581433108567e-05,
+          "minimum": 5.6455781494157975e-05,
+          "q1": 5.7297185973914644e-05,
+          "q3": 5.935348443619759e-05,
+          "sample_standard_deviation": 3.8386107688487466e-06
+        },
+        "C05_FASTPATH": {
+          "count": 30,
+          "interquartile_range": 8.299969481706526e-07,
+          "maximum": 6.093805566376176e-05,
+          "mean": 4.568039344072794e-05,
+          "median": 4.4458953002868284e-05,
+          "minimum": 4.3243444091789485e-05,
+          "q1": 4.40285335084889e-05,
+          "q3": 4.485853045665955e-05,
+          "sample_standard_deviation": 3.8899918802785665e-06
+        }
+      },
+      "timed_wrapper": "Same _timed_batch callable for all three bound evaluator functions; candidate resolution, input construction, correctness prechecks, and checksums are outside the timed interval.",
+      "unique_input_count": 4096,
+      "warmups_per_candidate": 3
+    }
+  },
+  "candidate": {
+    "basis": [
+      "Reuse immutable FixedPointPrecision instance at module scope.",
+      "Inline C03's fixed C03 candidate word widths and remove per-call candidate validation/lookup and selected-width dictionary.",
+      "Remove temporary coefficient-index and width lookup dictionaries; replace the y-bit dictionary with an indexed list.",
+      "Retain C03's checked arithmetic helpers, right-shift truncation, operation order, coefficient values, and output result schema.",
+      "Do not reuse C04's normalized-bit tuple; normalized input is decoded at direct use sites."
+    ],
+    "default_implementation_replaced": false,
+    "global_mutable_state": false,
+    "id": "C05_FASTPATH"
+  },
+  "contract": {
+    "fixed_point_semantics_changed": false,
+    "full_domain_validation": {
+      "arithmetic_failure_count": 0,
+      "classification": "EXHAUSTIVE_COMPUTATIONAL_TESTING",
+      "expected_input_count": 3133452,
+      "failure_examples": [],
+      "inputs_evaluated": 3133452,
+      "intermediate_stage_mismatch_count": 0,
+      "maximum_absolute_error_input": 1,
+      "maximum_absolute_phase_error_turns": "1.676380634307861328125E-8",
+      "maximum_inclusive": 3133452,
+      "maximum_relative_error_input": 2588411,
+      "maximum_relative_phase_error": "2.842614708013941614117521216687986806611850406336682228951484899913194E-8",
+      "minimum_inclusive": 1,
+      "output_mismatch_count": 0,
+      "pass": true,
+      "precision_limit": "5.9604644775390625E-8",
+      "precision_margin": "3.117849769525120885882478783E-8",
+      "precision_violation_count": 0,
+      "repeated_execution_mismatch_count": 0,
+      "rms_absolute_phase_error_turns": "1.497491401728859910029163724696217307320097891227429214401053964720671E-11",
+      "rms_relative_phase_error": "5.877497878403906447867087945909751260865981576827807054591425908900166E-9"
+    },
+    "input_maximum_inclusive": 3133452,
+    "input_minimum_inclusive": 1,
+    "relative_precision_limit": "5.9604644775390625E-8",
+    "representative_validation": {
+      "candidate_comparisons": 8192,
+      "failures": [],
+      "input_count": 4096,
+      "pass": true,
+      "stage_mismatch_count": 0
+    }
+  },
+  "decision": {
+    "c04_status": "REJECTED_FOR_PERFORMANCE_USE_PER_INVSQRT_008",
+    "c05_95_percent_intervals": [
+      [
+        -20.64181864674439,
+        -18.68972633347699
+      ],
+      [
+        -22.03192643531367,
+        -19.375418942430635
+      ]
+    ],
+    "c05_correctness_pass": true,
+    "c05_relative_medians_percent": [
+      -19.10863736843571,
+      -20.517419246431302
+    ],
+    "minimum_meaningful_improvement_percent": 2.0,
+    "rationale": "C05 is eligible for retention only if exhaustive correctness passes and both input-set confidence intervals establish at least a 2% runtime improvement over C03. C04 remains rejected based on P008.",
+    "status": "RETAIN C05_FASTPATH"
+  },
+  "environment": {
+    "cpu_model": "AMD Ryzen 5 5500H with Radeon Graphics",
+    "garbage_collection_enabled": true,
+    "implementation": "CPython",
+    "logical_cpu_count": 8,
+    "machine": "x86_64",
+    "package_versions": {
+      "numpy": "2.3.5",
+      "pytest": "9.0.2"
+    },
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "process_cpu_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "process_cpu_affinity_count": 8,
+    "process_id": 68072,
+    "processor": null,
+    "python": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+    "python_hash_seed": "random/default",
+    "python_version": "3.14.4"
+  },
+  "experiment_id": "INVSQRT-009-FASTPATH-CANDIDATE-001",
+  "input_artifact_sha256": {
+    "docs/research/INVSQRT_004_FULL_DOMAIN_VALIDATION_REPORT.md": "a683cc209758cf94d7751af844d5566375f121609fb82f758a5a6186108e31ab",
+    "docs/research/INVSQRT_005_CANDIDATE_RESOURCE_AUDIT_REPORT.md": "de29eb6e6acda4b63b4f71a902bd131d40bb3b01b0e8913adadf0475bf4989dd",
+    "docs/research/INVSQRT_006_CANDIDATE_WIDTH_SEARCH_REPORT.md": "9c96707915fb4b85ca4d41672a8f6923042fe4e4ef95242748d2b789d49d13ee",
+    "docs/research/INVSQRT_007_ARITHMETIC_DAG_OPTIMIZATION_REPORT.md": "daa9ecd440cd1ef7d25212421f2d2f2abc95d380e01880bc7ebf6b18760d3bd2",
+    "docs/research/INVSQRT_008_CANDIDATE_PERFORMANCE_REPORT.md": "c63e5c8671c9a830edb5f937642f3c833dd7acd12489b6c087c924b4bb0e3d7c",
+    "results/INVSQRT_002_FIXED_POINT_WIDTH_RESULTS.json": "fab9258397026b826f065004ea9118f868057ccdde26a42f35ac383ebf6bc2c9",
+    "results/INVSQRT_003_REDUCED_WIDTH_ARITHMETIC_RESULTS.json": "abed4434c5502f26fa8b4518b8c2d95615201e338e844ec079f66e811c8e89dc",
+    "results/INVSQRT_004_FULL_DOMAIN_VALIDATION_RESULTS.json": "e044f70c0d7c5315aae51ff623fc162184deef533fd96c8cba00bc18d110031a",
+    "results/INVSQRT_005_CANDIDATE_RESOURCE_AUDIT_RESULTS.json": "e6e1553542e1bb6e3f819ea82c438d45679bd654a1e62ccdd08439f28cd1204a",
+    "results/INVSQRT_006_CANDIDATE_WIDTH_SEARCH_RESULTS.json": "c85cdeef7c76400b14a90409c80f604cda2ddcd6a92027b323bcb43b6901f14c",
+    "results/INVSQRT_007_ARITHMETIC_DAG_RESULTS.json": "ba8cdc76c3f17f9a1b46fd8f24e443aaae977d1f90f46310c614c545731efbea",
+    "results/INVSQRT_008_CANDIDATE_PERFORMANCE_RESULTS.json": "38f3db087f4969305c4b870ca05781244e548470608f59be507c3a5ba848fd92"
+  },
+  "input_set_metadata": {
+    "p002_historical_387": {
+      "count": 387,
+      "encoding": "concatenated unsigned 32-bit big-endian integers",
+      "maximum": 3133452,
+      "minimum": 1,
+      "sha256": "f7abeef42f42802705041c229fa868d2929cdc2ff7f593c4f46ed89ab2d9e304",
+      "unique_count": 387
+    },
+    "stratified_random_4096": {
+      "count": 4096,
+      "encoding": "concatenated unsigned 32-bit big-endian integers",
+      "maximum": 3133452,
+      "minimum": 1,
+      "sha256": "6d1c51c8278fc353629cbd950cfba289e84adc888d35e3abf21ba714bfdf251e",
+      "unique_count": 4096
+    }
+  },
+  "limitations": [
+    "Performance measurements are local classical Python microbenchmarks.",
+    "cProfile and tracemalloc have instrumentation limitations.",
+    "Exhaustive computational validation is not a formal proof.",
+    "No quantum resource or official verifier implication is established."
+  ],
+  "memory": {
+    "C03": {
+      "current_bytes": {
+        "count": 64,
+        "interquartile_range": 0.0,
+        "maximum": 6488.0,
+        "mean": 6432.875,
+        "median": 6432.0,
+        "minimum": 6432.0,
+        "q1": 6432.0,
+        "q3": 6432.0,
+        "sample_standard_deviation": 7.0
+      },
+      "method": "tracemalloc peak for one call after gc.collect; Python allocations only, not RSS or allocator arena retention.",
+      "peak_bytes": {
+        "count": 64,
+        "interquartile_range": 0.0,
+        "maximum": 8996.0,
+        "mean": 8940.875,
+        "median": 8940.0,
+        "minimum": 8940.0,
+        "q1": 8940.0,
+        "q3": 8940.0,
+        "sample_standard_deviation": 7.0
+      },
+      "sample_count": 64
+    },
+    "C04_OPS": {
+      "current_bytes": {
+        "count": 64,
+        "interquartile_range": 0.0,
+        "maximum": 6760.0,
+        "mean": 6704.875,
+        "median": 6704.0,
+        "minimum": 6704.0,
+        "q1": 6704.0,
+        "q3": 6704.0,
+        "sample_standard_deviation": 7.0
+      },
+      "method": "tracemalloc peak for one call after gc.collect; Python allocations only, not RSS or allocator arena retention.",
+      "peak_bytes": {
+        "count": 64,
+        "interquartile_range": 0.0,
+        "maximum": 9694.0,
+        "mean": 9638.875,
+        "median": 9638.0,
+        "minimum": 9638.0,
+        "q1": 9638.0,
+        "q3": 9638.0,
+        "sample_standard_deviation": 7.0
+      },
+      "sample_count": 64
+    },
+    "C05_FASTPATH": {
+      "current_bytes": {
+        "count": 64,
+        "interquartile_range": 0.0,
+        "maximum": 5744.0,
+        "mean": 5744.0,
+        "median": 5744.0,
+        "minimum": 5744.0,
+        "q1": 5744.0,
+        "q3": 5744.0,
+        "sample_standard_deviation": 0.0
+      },
+      "method": "tracemalloc peak for one call after gc.collect; Python allocations only, not RSS or allocator arena retention.",
+      "peak_bytes": {
+        "count": 64,
+        "interquartile_range": 0.0,
+        "maximum": 7408.0,
+        "mean": 7408.0,
+        "median": 7408.0,
+        "minimum": 7408.0,
+        "q1": 7408.0,
+        "q3": 7408.0,
+        "sample_standard_deviation": 0.0
+      },
+      "sample_count": 64
+    }
+  },
+  "methodology": {
+    "bootstrap_resamples": 10000,
+    "memory_samples_per_candidate": 64,
+    "order": "Each block of six repetitions contains all six candidate permutations once; blocks are deterministically shuffled.",
+    "profiling_inputs": 256,
+    "profiling_overhead_in_primary_timing": false,
+    "repetitions_per_candidate": 30,
+    "seed": 20261204,
+    "timing_wrapper": "All candidates use the same _timed_batch function and a pre-bound evaluator. Candidate dispatch, input construction, stage checks, and checksum calculation occur outside the timer.",
+    "warmups_per_candidate": 3
+  },
+  "profiling": {
+    "C03": {
+      "function_call_counts": {
+        "<string>:2:__init__": 256,
+        "contract.py:160:validate_input": 256,
+        "fastpath_candidate.py:247:_call_c03": 256,
+        "fixed_point.py:122:_validate_positive_integer": 512,
+        "fixed_point.py:83:coefficient_table": 256,
+        "fixed_point.py:87:output_bits": 512,
+        "reduced_width_arithmetic.py:129:truncated_product": 1280,
+        "reduced_width_arithmetic.py:175:_bit": 14080,
+        "reduced_width_arithmetic.py:179:_width_for": 3584,
+        "reduced_width_arithmetic.py:186:_selected_widths": 256,
+        "reduced_width_arithmetic.py:206:evaluate_reduced_width": 256,
+        "reduced_width_arithmetic.py:255:<genexpr>": 3584,
+        "reduced_width_arithmetic.py:355:<genexpr>": 4608,
+        "reduced_width_arithmetic.py:384:<genexpr>": 1792,
+        "reduced_width_arithmetic.py:73:store_unsigned": 4352,
+        "reduced_width_arithmetic.py:98:unsigned_subtract": 1024,
+        "~:0:<built-in method builtins.isinstance>": 22528,
+        "~:0:<built-in method builtins.len>": 21248,
+        "~:0:<built-in method builtins.min>": 256,
+        "~:0:<built-in method builtins.sorted>": 256,
+        "~:0:<method 'append' of 'list' objects>": 768,
+        "~:0:<method 'bit_length' of 'int' objects>": 256,
+        "~:0:<method 'disable' of '_lsprof.Profiler' objects>": 1,
+        "~:0:<method 'extend' of 'list' objects>": 256,
+        "~:0:<method 'issubset' of 'set' objects>": 256,
+        "~:0:<method 'items' of 'dict' objects>": 512
+      },
+      "primitive_calls": 83201,
+      "profiled_inputs": 256,
+      "profiler_overhead_included": true,
+      "top_cumulative_functions": [
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.032008321,
+          "function": "fastpath_candidate.py:247:_call_c03",
+          "own_seconds": 0.000256604,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.031751717,
+          "function": "reduced_width_arithmetic.py:206:evaluate_reduced_width",
+          "own_seconds": 0.011332475,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 1280,
+          "cumulative_seconds": 0.013779451000000002,
+          "function": "reduced_width_arithmetic.py:129:truncated_product",
+          "own_seconds": 0.01067324,
+          "primitive_calls": 1280
+        },
+        {
+          "calls": 22528,
+          "cumulative_seconds": 0.0014487920000000002,
+          "function": "~:0:<built-in method builtins.isinstance>",
+          "own_seconds": 0.0014487920000000002,
+          "primitive_calls": 22528
+        },
+        {
+          "calls": 21248,
+          "cumulative_seconds": 0.0014301770000000001,
+          "function": "~:0:<built-in method builtins.len>",
+          "own_seconds": 0.0014301770000000001,
+          "primitive_calls": 21248
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.0013697470000000002,
+          "function": "~:0:<method 'extend' of 'list' objects>",
+          "own_seconds": 0.00037643100000000004,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 4352,
+          "cumulative_seconds": 0.0010999830000000001,
+          "function": "reduced_width_arithmetic.py:73:store_unsigned",
+          "own_seconds": 0.0010999830000000001,
+          "primitive_calls": 4352
+        },
+        {
+          "calls": 14080,
+          "cumulative_seconds": 0.001054611,
+          "function": "reduced_width_arithmetic.py:175:_bit",
+          "own_seconds": 0.001054611,
+          "primitive_calls": 14080
+        },
+        {
+          "calls": 3584,
+          "cumulative_seconds": 0.0009933160000000002,
+          "function": "reduced_width_arithmetic.py:255:<genexpr>",
+          "own_seconds": 0.000708773,
+          "primitive_calls": 3584
+        },
+        {
+          "calls": 3584,
+          "cumulative_seconds": 0.000747017,
+          "function": "reduced_width_arithmetic.py:179:_width_for",
+          "own_seconds": 0.000747017,
+          "primitive_calls": 3584
+        },
+        {
+          "calls": 1024,
+          "cumulative_seconds": 0.000745324,
+          "function": "reduced_width_arithmetic.py:98:unsigned_subtract",
+          "own_seconds": 0.000472835,
+          "primitive_calls": 1024
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.000494914,
+          "function": "<string>:2:__init__",
+          "own_seconds": 0.000494914,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.00048198800000000003,
+          "function": "reduced_width_arithmetic.py:186:_selected_widths",
+          "own_seconds": 0.00038274,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 4608,
+          "cumulative_seconds": 0.00043722600000000003,
+          "function": "reduced_width_arithmetic.py:355:<genexpr>",
+          "own_seconds": 0.00043722600000000003,
+          "primitive_calls": 4608
+        },
+        {
+          "calls": 512,
+          "cumulative_seconds": 0.00040096600000000005,
+          "function": "fixed_point.py:87:output_bits",
+          "own_seconds": 0.000138805,
+          "primitive_calls": 512
+        },
+        {
+          "calls": 512,
+          "cumulative_seconds": 0.000262161,
+          "function": "fixed_point.py:122:_validate_positive_integer",
+          "own_seconds": 0.000170113,
+          "primitive_calls": 512
+        },
+        {
+          "calls": 1792,
+          "cumulative_seconds": 0.000218783,
+          "function": "reduced_width_arithmetic.py:384:<genexpr>",
+          "own_seconds": 0.000218783,
+          "primitive_calls": 1792
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.000150402,
+          "function": "contract.py:160:validate_input",
+          "own_seconds": 0.000104383,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.00011378500000000001,
+          "function": "~:0:<built-in method builtins.sorted>",
+          "own_seconds": 0.00011378500000000001,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 768,
+          "cumulative_seconds": 9.148500000000001e-05,
+          "function": "~:0:<method 'append' of 'list' objects>",
+          "own_seconds": 9.148500000000001e-05,
+          "primitive_calls": 768
+        }
+      ],
+      "total_calls": 83201
+    },
+    "C04_OPS": {
+      "function_call_counts": {
+        "<string>:2:__init__": 256,
+        "arithmetic_dag_analysis.py:150:evaluate_c04_ops": 256,
+        "arithmetic_dag_analysis.py:160:<genexpr>": 5888,
+        "arithmetic_dag_analysis.py:195:<genexpr>": 3584,
+        "arithmetic_dag_analysis.py:280:<genexpr>": 4608,
+        "arithmetic_dag_analysis.py:307:<genexpr>": 1792,
+        "contract.py:160:validate_input": 256,
+        "dataclasses.py:1445:fields": 256,
+        "dataclasses.py:1460:<genexpr>": 1536,
+        "dataclasses.py:1463:_is_dataclass_instance": 512,
+        "dataclasses.py:1567:astuple": 256,
+        "dataclasses.py:1591:_astuple_inner": 1536,
+        "fastpath_candidate.py:251:_call_c04": 256,
+        "fixed_point.py:122:_validate_positive_integer": 256,
+        "fixed_point.py:69:__post_init__": 256,
+        "fixed_point.py:83:coefficient_table": 256,
+        "fixed_point.py:87:output_bits": 256,
+        "reduced_width_arithmetic.py:129:truncated_product": 1280,
+        "reduced_width_arithmetic.py:391:candidate_by_id": 256,
+        "reduced_width_arithmetic.py:73:store_unsigned": 4352,
+        "reduced_width_arithmetic.py:98:unsigned_subtract": 1024,
+        "~:0:<built-in method builtins.getattr>": 1536,
+        "~:0:<built-in method builtins.hasattr>": 512,
+        "~:0:<built-in method builtins.isinstance>": 24320,
+        "~:0:<built-in method builtins.len>": 20736,
+        "~:0:<built-in method builtins.min>": 256,
+        "~:0:<built-in method builtins.sorted>": 256,
+        "~:0:<method 'append' of 'list' objects>": 768,
+        "~:0:<method 'bit_length' of 'int' objects>": 256,
+        "~:0:<method 'disable' of '_lsprof.Profiler' objects>": 1,
+        "~:0:<method 'extend' of 'list' objects>": 256,
+        "~:0:<method 'get' of 'dict' objects>": 3328,
+        "~:0:<method 'items' of 'dict' objects>": 512,
+        "~:0:<method 'values' of 'dict' objects>": 256
+      },
+      "primitive_calls": 80641,
+      "profiled_inputs": 256,
+      "profiler_overhead_included": true,
+      "top_cumulative_functions": [
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.032763967000000005,
+          "function": "fastpath_candidate.py:251:_call_c04",
+          "own_seconds": 0.000322837,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.03244113,
+          "function": "arithmetic_dag_analysis.py:150:evaluate_c04_ops",
+          "own_seconds": 0.010786701000000001,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 1280,
+          "cumulative_seconds": 0.013919616000000001,
+          "function": "reduced_width_arithmetic.py:129:truncated_product",
+          "own_seconds": 0.010839019,
+          "primitive_calls": 1280
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.002893024,
+          "function": "<string>:2:__init__",
+          "own_seconds": 0.00026418700000000004,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.002628837,
+          "function": "fixed_point.py:69:__post_init__",
+          "own_seconds": 0.00045917800000000003,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.001988403,
+          "function": "dataclasses.py:1567:astuple",
+          "own_seconds": 0.000137221,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 1536,
+          "cumulative_seconds": 0.0017192660000000001,
+          "function": "dataclasses.py:1591:_astuple_inner",
+          "own_seconds": 0.0008803950000000001,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 24320,
+          "cumulative_seconds": 0.001559129,
+          "function": "~:0:<built-in method builtins.isinstance>",
+          "own_seconds": 0.001559129,
+          "primitive_calls": 24320
+        },
+        {
+          "calls": 20736,
+          "cumulative_seconds": 0.00131367,
+          "function": "~:0:<built-in method builtins.len>",
+          "own_seconds": 0.00131367,
+          "primitive_calls": 20736
+        },
+        {
+          "calls": 4352,
+          "cumulative_seconds": 0.001118955,
+          "function": "reduced_width_arithmetic.py:73:store_unsigned",
+          "own_seconds": 0.001118955,
+          "primitive_calls": 4352
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.000742245,
+          "function": "~:0:<method 'extend' of 'list' objects>",
+          "own_seconds": 0.00039223800000000005,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 1024,
+          "cumulative_seconds": 0.0007244500000000001,
+          "function": "reduced_width_arithmetic.py:98:unsigned_subtract",
+          "own_seconds": 0.00045330200000000005,
+          "primitive_calls": 1024
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.0006211330000000001,
+          "function": "dataclasses.py:1445:fields",
+          "own_seconds": 0.00038630800000000003,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 4608,
+          "cumulative_seconds": 0.000491549,
+          "function": "arithmetic_dag_analysis.py:280:<genexpr>",
+          "own_seconds": 0.000491549,
+          "primitive_calls": 4608
+        },
+        {
+          "calls": 5888,
+          "cumulative_seconds": 0.00046480900000000006,
+          "function": "arithmetic_dag_analysis.py:160:<genexpr>",
+          "own_seconds": 0.00046480900000000006,
+          "primitive_calls": 5888
+        },
+        {
+          "calls": 3328,
+          "cumulative_seconds": 0.00041373500000000004,
+          "function": "~:0:<method 'get' of 'dict' objects>",
+          "own_seconds": 0.00041373500000000004,
+          "primitive_calls": 3328
+        },
+        {
+          "calls": 3584,
+          "cumulative_seconds": 0.000350007,
+          "function": "arithmetic_dag_analysis.py:195:<genexpr>",
+          "own_seconds": 0.000350007,
+          "primitive_calls": 3584
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.00024244700000000002,
+          "function": "fixed_point.py:87:output_bits",
+          "own_seconds": 9.034100000000001e-05,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 1792,
+          "cumulative_seconds": 0.00021886,
+          "function": "arithmetic_dag_analysis.py:307:<genexpr>",
+          "own_seconds": 0.00021886,
+          "primitive_calls": 1792
+        },
+        {
+          "calls": 512,
+          "cumulative_seconds": 0.00021283,
+          "function": "dataclasses.py:1463:_is_dataclass_instance",
+          "own_seconds": 0.000139826,
+          "primitive_calls": 512
+        }
+      ],
+      "total_calls": 81921
+    },
+    "C05_FASTPATH": {
+      "function_call_counts": {
+        "<string>:2:__init__": 256,
+        "contract.py:160:validate_input": 256,
+        "fastpath_candidate.py:118:<genexpr>": 3584,
+        "fastpath_candidate.py:214:<genexpr>": 4608,
+        "fastpath_candidate.py:255:_call_c05": 256,
+        "fastpath_candidate.py:84:evaluate_c05_fastpath": 256,
+        "fixed_point.py:122:_validate_positive_integer": 256,
+        "fixed_point.py:83:coefficient_table": 256,
+        "fixed_point.py:87:output_bits": 256,
+        "reduced_width_arithmetic.py:129:truncated_product": 1280,
+        "reduced_width_arithmetic.py:73:store_unsigned": 4352,
+        "reduced_width_arithmetic.py:98:unsigned_subtract": 1024,
+        "~:0:<built-in method builtins.isinstance>": 21760,
+        "~:0:<built-in method builtins.len>": 20736,
+        "~:0:<built-in method builtins.min>": 256,
+        "~:0:<built-in method builtins.sorted>": 256,
+        "~:0:<method 'append' of 'list' objects>": 2304,
+        "~:0:<method 'bit_length' of 'int' objects>": 256,
+        "~:0:<method 'disable' of '_lsprof.Profiler' objects>": 1,
+        "~:0:<method 'extend' of 'list' objects>": 256
+      },
+      "primitive_calls": 62465,
+      "profiled_inputs": 256,
+      "profiler_overhead_included": true,
+      "top_cumulative_functions": [
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.025432709,
+          "function": "fastpath_candidate.py:255:_call_c05",
+          "own_seconds": 0.00021221800000000002,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.025220491,
+          "function": "fastpath_candidate.py:84:evaluate_c05_fastpath",
+          "own_seconds": 0.007780395000000001,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 1280,
+          "cumulative_seconds": 0.013802086000000002,
+          "function": "reduced_width_arithmetic.py:129:truncated_product",
+          "own_seconds": 0.010855615,
+          "primitive_calls": 1280
+        },
+        {
+          "calls": 21760,
+          "cumulative_seconds": 0.001397758,
+          "function": "~:0:<built-in method builtins.isinstance>",
+          "own_seconds": 0.001397758,
+          "primitive_calls": 21760
+        },
+        {
+          "calls": 20736,
+          "cumulative_seconds": 0.0012613750000000001,
+          "function": "~:0:<built-in method builtins.len>",
+          "own_seconds": 0.0012613750000000001,
+          "primitive_calls": 20736
+        },
+        {
+          "calls": 4352,
+          "cumulative_seconds": 0.001053689,
+          "function": "reduced_width_arithmetic.py:73:store_unsigned",
+          "own_seconds": 0.001053689,
+          "primitive_calls": 4352
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.000777463,
+          "function": "~:0:<method 'extend' of 'list' objects>",
+          "own_seconds": 0.00036596700000000003,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 1024,
+          "cumulative_seconds": 0.000690002,
+          "function": "reduced_width_arithmetic.py:98:unsigned_subtract",
+          "own_seconds": 0.00043182500000000005,
+          "primitive_calls": 1024
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.000467286,
+          "function": "<string>:2:__init__",
+          "own_seconds": 0.000467286,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 3584,
+          "cumulative_seconds": 0.000411496,
+          "function": "fastpath_candidate.py:118:<genexpr>",
+          "own_seconds": 0.000411496,
+          "primitive_calls": 3584
+        },
+        {
+          "calls": 4608,
+          "cumulative_seconds": 0.000386383,
+          "function": "fastpath_candidate.py:214:<genexpr>",
+          "own_seconds": 0.000386383,
+          "primitive_calls": 4608
+        },
+        {
+          "calls": 2304,
+          "cumulative_seconds": 0.00027932900000000004,
+          "function": "~:0:<method 'append' of 'list' objects>",
+          "own_seconds": 0.00027932900000000004,
+          "primitive_calls": 2304
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.00024205500000000003,
+          "function": "fixed_point.py:87:output_bits",
+          "own_seconds": 7.933900000000001e-05,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.000162716,
+          "function": "fixed_point.py:122:_validate_positive_integer",
+          "own_seconds": 0.00011206600000000001,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 0.000160524,
+          "function": "contract.py:160:validate_input",
+          "own_seconds": 0.00011212900000000001,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 9.7087e-05,
+          "function": "~:0:<built-in method builtins.sorted>",
+          "own_seconds": 9.7087e-05,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 5.8663000000000004e-05,
+          "function": "fixed_point.py:83:coefficient_table",
+          "own_seconds": 5.8663000000000004e-05,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 3.6972000000000004e-05,
+          "function": "~:0:<built-in method builtins.min>",
+          "own_seconds": 3.6972000000000004e-05,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 256,
+          "cumulative_seconds": 3.3117e-05,
+          "function": "~:0:<method 'bit_length' of 'int' objects>",
+          "own_seconds": 3.3117e-05,
+          "primitive_calls": 256
+        },
+        {
+          "calls": 1,
+          "cumulative_seconds": 3.185e-05,
+          "function": "~:0:<method 'disable' of '_lsprof.Profiler' objects>",
+          "own_seconds": 3.185e-05,
+          "primitive_calls": 1
+        }
+      ],
+      "total_calls": 62465
+    }
+  },
+  "reproducibility": {
+    "experiment_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m invsqrt_opt.fastpath_candidate",
+    "focused_test_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m pytest -q -p no:cacheprovider tests/test_fastpath_candidate.py",
+    "regression_test_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m pytest -q -p no:cacheprovider tests/test_fixed_point.py tests/test_fixed_point_differential.py tests/test_precision_experiment.py tests/test_reduced_width_arithmetic.py tests/test_reduced_width_experiment.py tests/test_full_domain_validation.py tests/test_candidate_resource_audit.py tests/test_candidate_width_search.py tests/test_arithmetic_dag_analysis.py tests/test_candidate_performance_analysis.py tests/test_fastpath_candidate.py"
+  },
+  "schema_version": "1",
+  "source_path_analysis": {
+    "C03_once_per_input": [
+      "candidate instance type check and candidate_id membership test; the set comprehension over WIDTH_CANDIDATES is evaluated during every call",
+      "selected-width dictionary construction and validation",
+      "fixed precision fetched from module constant",
+      "coefficient-name mapping iteration, repeated width lookup scans, coefficient list copy, narrowed-values dictionary",
+      "delta and normalized-row lists, Horner list, y-bit dictionary, result dataclass/tuples"
+    ],
+    "C04_once_per_input": [
+      "candidate_by_id linear search",
+      "FixedPointPrecision construction",
+      "selected-width and coefficient-index dictionaries",
+      "normalized-bit tuple construction, coefficient list, delta list, narrowed-values dictionary, Horner list, y-bit dictionary, normalized-row list",
+      "checked arithmetic helper calls and result dataclass/tuples"
+    ],
+    "C05_once_per_input": [
+      "input-domain validation",
+      "coefficient list, delta list, Horner list, y-bit list, normalized-row list, narrowed-values list, result dataclass/tuples",
+      "same checked arithmetic helper calls as C03"
+    ],
+    "benchmark_once": [
+      "resolve evaluator callables and C03 metadata",
+      "construct input sets and verify stage equivalence before timing",
+      "warm-up ordering, bootstrap statistics, checksums and JSON/report generation"
+    ],
+    "implementation_basis": "C03 and C04 source inspection plus P008 measured profiles and tracemalloc results. P008 did not prove a specific cause; C05 removes source-visible setup candidates and measures the complete path.",
+    "inside_arithmetic_loops": [
+      "row shift/truncation, control multiplication, accumulator addition, and register overflow checks",
+      "square bitwise AND, term shifts, and square accumulator additions",
+      "C05 preserves the same loop counts and operation ordering as C03"
+    ]
+  },
+  "source_sha256": {
+    "src/invsqrt_opt/arithmetic_dag_analysis.py": "b2df8cde17614c89a713aeb2a880754c38ed30209bc56088ff2ad158a8173a38",
+    "src/invsqrt_opt/candidate_performance_analysis.py": "3326b3b6fe92de95e4768475319564410338bdb473a5a4c89bb54aa974fadd02",
+    "src/invsqrt_opt/contract.py": "89e4583d3ba2bd210db93cfc8af66a0609e6fb50ae9789c284c2d1bee904e52e",
+    "src/invsqrt_opt/fastpath_candidate.py": "ed5994a3c25fcf8ed781f8575ec5ef9eddf50c3a915b445f8659d71932a02245",
+    "src/invsqrt_opt/fixed_point.py": "f651488160143f8be71e8ac048ad55e64e4aa973fd859c2eca021e1a32ed6eb0",
+    "src/invsqrt_opt/precision_experiment.py": "9dcbd07eb1ce94e0e74f12b611abc18b9840fb2f838e9c4e78822ac32e6b8f16",
+    "src/invsqrt_opt/reduced_width_arithmetic.py": "2020324367fa2b0578559cb8c20d622a2b29acad2c6fc4da579410d83f459353",
+    "src/invsqrt_opt/reference_math.py": "0f803b0a7fbf11d2e4039e5dbc9e0f443dba3c2bf4c16512c9f2f4f94734a743",
+    "tests/test_arithmetic_dag_analysis.py": "b4f14fbfdc4bede7fcef3ed3bdcafdd2b845aa49e6d870a39d127d0588669862",
+    "tests/test_candidate_performance_analysis.py": "5a7d340d19d1c19ab7266685ff90c71b1efcd672742b486843bca97099da8aaf",
+    "tests/test_fastpath_candidate.py": "92ffd33260bc9dd10078a9376c1667c27ea6aad19fa26daf2b0cd312058e1262"
+  }
+}

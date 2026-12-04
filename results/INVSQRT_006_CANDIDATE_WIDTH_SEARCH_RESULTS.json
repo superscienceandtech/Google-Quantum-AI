@@ -1,0 +1,702 @@
+{
+  "c04_status": "NOT_FOUND",
+  "candidate_comparison": {
+    "C01_COEFFICIENT_WORDS": {
+      "arithmetic_failures": 0,
+      "candidate_configuration": {
+        "budget_scope": "sum of selected scalar words only; not a circuit qubit count",
+        "candidate_id": "C01_COEFFICIENT_WORDS",
+        "compared_register_budget_baseline_bits": 51,
+        "compared_register_budget_candidate_bits": 47,
+        "compared_register_budget_reduction_bits": 4,
+        "description": "Elide P017-observed leading zero bits in c1, c2, and c3 words.",
+        "narrowed_registers": [
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "coefficient_c1",
+            "rationale": "P017 maximum 65,025 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "coefficient_c2",
+            "rationale": "P017 maximum 43,596 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 15,
+            "fractional_bits": 17,
+            "name": "coefficient_c3",
+            "rationale": "P017 maximum 19,499 fits in 15 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 2
+          }
+        ]
+      },
+      "domain_pass": true,
+      "evaluated_inputs": 3133452,
+      "intermediate_mismatches": 0,
+      "maximum_relative_phase_error": "2.842614708013941614117521216687986806611850406336682228951484899913194E-8",
+      "output_mismatches": 0,
+      "precision_violations": 0,
+      "selected_words_baseline_bits": 51,
+      "selected_words_candidate_bits": 47,
+      "selected_words_reduction_bits": 4,
+      "selected_words_reduction_percent": "7.843137254901960784313725490"
+    },
+    "C02_COEFFICIENTS_AND_HORNER": {
+      "arithmetic_failures": 0,
+      "candidate_configuration": {
+        "budget_scope": "sum of selected scalar words only; not a circuit qubit count",
+        "candidate_id": "C02_COEFFICIENTS_AND_HORNER",
+        "compared_register_budget_baseline_bits": 85,
+        "compared_register_budget_candidate_bits": 79,
+        "compared_register_budget_reduction_bits": 6,
+        "description": "C01 plus narrower first and second Horner result words.",
+        "narrowed_registers": [
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "coefficient_c1",
+            "rationale": "P017 maximum 65,025 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "coefficient_c2",
+            "rationale": "P017 maximum 43,596 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 15,
+            "fractional_bits": 17,
+            "name": "coefficient_c3",
+            "rationale": "P017 maximum 19,499 fits in 15 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 2
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "horner_r1",
+            "rationale": "P017 maximum 43,596 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "horner_r2",
+            "rationale": "P017 maximum 65,025 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          }
+        ]
+      },
+      "domain_pass": true,
+      "evaluated_inputs": 3133452,
+      "intermediate_mismatches": 0,
+      "maximum_relative_phase_error": "2.842614708013941614117521216687986806611850406336682228951484899913194E-8",
+      "output_mismatches": 0,
+      "precision_violations": 0,
+      "selected_words_baseline_bits": 85,
+      "selected_words_candidate_bits": 79,
+      "selected_words_reduction_bits": 6,
+      "selected_words_reduction_percent": "7.058823529411764705882352941"
+    },
+    "C03_COEFFICIENTS_HORNER_PRODUCT": {
+      "arithmetic_failures": 0,
+      "candidate_configuration": {
+        "budget_scope": "sum of selected scalar words only; not a circuit qubit count",
+        "candidate_id": "C03_COEFFICIENTS_HORNER_PRODUCT",
+        "compared_register_budget_baseline_bits": 115,
+        "compared_register_budget_candidate_bits": 108,
+        "compared_register_budget_reduction_bits": 7,
+        "description": "C02 plus a 29-bit mantissa-product word retaining 28 fractional bits.",
+        "narrowed_registers": [
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "coefficient_c1",
+            "rationale": "P017 maximum 65,025 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "coefficient_c2",
+            "rationale": "P017 maximum 43,596 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 15,
+            "fractional_bits": 17,
+            "name": "coefficient_c3",
+            "rationale": "P017 maximum 19,499 fits in 15 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 2
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "horner_r1",
+            "rationale": "P017 maximum 43,596 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 17,
+            "candidate_width": 16,
+            "fractional_bits": 17,
+            "name": "horner_r2",
+            "rationale": "P017 maximum 65,025 fits in 16 unsigned bits.",
+            "scale": "integer / 2^17",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          },
+          {
+            "baseline_width": 30,
+            "candidate_width": 29,
+            "fractional_bits": 28,
+            "name": "mantissa_product",
+            "rationale": "P017 maximum 268,513,234 fits in 29 unsigned bits; baseline word is 30 bits.",
+            "scale": "integer / 2^28",
+            "signedness": "unsigned",
+            "width_reduction": 1
+          }
+        ]
+      },
+      "domain_pass": true,
+      "evaluated_inputs": 3133452,
+      "intermediate_mismatches": 0,
+      "maximum_relative_phase_error": "2.842614708013941614117521216687986806611850406336682228951484899913194E-8",
+      "output_mismatches": 0,
+      "precision_violations": 0,
+      "selected_words_baseline_bits": 115,
+      "selected_words_candidate_bits": 108,
+      "selected_words_reduction_bits": 7,
+      "selected_words_reduction_percent": "6.086956521739130434782608696"
+    },
+    "C03_selected_budget_bits": {
+      "baseline": 115,
+      "candidate": 108,
+      "reduction": 7,
+      "reduction_percent": "6.086956521739130434782608696"
+    },
+    "C04": {
+      "additional_reduction_vs_C03_bits": 0,
+      "configuration": null,
+      "status": "NOT_FOUND",
+      "validation": "NOT_RUN"
+    }
+  },
+  "classification": "EXHAUSTIVE_BASELINE_RANGE_SEARCH_NO_GO_FOR_C04",
+  "decision": "No further scalar register-width reduction is supported by the current fixed-point representation and exhaustive domain ranges.",
+  "domain": {
+    "baseline_inputs_evaluated_once": true,
+    "input_count": 3133452,
+    "maximum_inclusive": 3133452,
+    "minimum_inclusive": 1,
+    "reduced_width_c04_pipeline_evaluated": false
+  },
+  "experiment_id": "INVSQRT-006-CANDIDATE-WIDTH-SEARCH-001",
+  "full_domain_extrema": {
+    "entries": {
+      "coefficient_c0": {
+        "maximum": 131064,
+        "maximum_at": 1,
+        "minimum": 75673,
+        "minimum_at": 3
+      },
+      "coefficient_c1": {
+        "maximum": 65025,
+        "maximum_at": 1,
+        "minimum": 12575,
+        "minimum_at": 3
+      },
+      "coefficient_c2": {
+        "maximum": 43596,
+        "maximum_at": 1,
+        "minimum": 2956,
+        "minimum_at": 3
+      },
+      "coefficient_c3": {
+        "maximum": 19499,
+        "maximum_at": 1,
+        "minimum": 518,
+        "minimum_at": 3
+      },
+      "horner_r1": {
+        "maximum": 43596,
+        "maximum_at": 1,
+        "minimum": 2441,
+        "minimum_at": 4094
+      },
+      "horner_r2": {
+        "maximum": 65025,
+        "maximum_at": 1,
+        "minimum": 10139,
+        "minimum_at": 16382
+      },
+      "horner_r3": {
+        "maximum": 131064,
+        "maximum_at": 1,
+        "minimum": 65543,
+        "minimum_at": 65534
+      },
+      "input": {
+        "maximum": 3133452,
+        "maximum_at": 3133452,
+        "minimum": 1,
+        "minimum_at": 1
+      },
+      "interval_case": {
+        "maximum": 3,
+        "maximum_at": 3,
+        "minimum": 0,
+        "minimum_at": 1
+      },
+      "mantissa_product": {
+        "maximum": 268513234,
+        "maximum_at": 3012415,
+        "minimum": 268399587,
+        "minimum_at": 49063
+      },
+      "newton_correction": {
+        "maximum": 536906781,
+        "maximum_at": 49063,
+        "minimum": 536793134,
+        "minimum_at": 3012415
+      },
+      "newton_result_before_denormalization": {
+        "maximum": 1073741806,
+        "maximum_at": 1,
+        "minimum": 536871164,
+        "minimum_at": 1048575
+      },
+      "normalized": {
+        "maximum": 4194300,
+        "maximum_at": 1048575,
+        "minimum": 1048576,
+        "minimum_at": 1
+      },
+      "phase_numerator": {
+        "maximum": 1099511609344,
+        "maximum_at": 1,
+        "minimum": 621138295,
+        "minimum_at": 3133452
+      },
+      "shift_pairs": {
+        "maximum": 10,
+        "maximum_at": 1,
+        "minimum": 0,
+        "minimum_at": 1048576
+      },
+      "square": {
+        "maximum": 268402689,
+        "maximum_at": 1,
+        "minimum": 67123200,
+        "minimum_at": 65534
+      }
+    },
+    "evaluated_inputs": 3133452,
+    "maximum_input": 3133452,
+    "minimum_input": 1
+  },
+  "metadata": {
+    "algorithm_version": "P008-independent-fixed-point-v1",
+    "branch": "feat/invsqrt-optimization",
+    "coverage_method": "Ascending baseline evaluation over every contract integer; min/max/witness recorded for all P017 scalar intermediates.",
+    "duration_note": "Not serialized so the generated JSON/report remain byte-stable.",
+    "duration_seconds": null,
+    "head_commit": "44f81ae566c71b5353ef98dcd0a0a31dd4613d55",
+    "input_artifact_sha256": {
+      "INVSQRT_001 report": "a1cfe5c6c25881fa25a42be1ad1d02ac77a0170ad62fa68838211b33da80bc12",
+      "INVSQRT_002 report": "8b5d529c5c12bd09d3c76a84dedb905604c41a6856a4a444d8154fdaecbe98bc",
+      "INVSQRT_002 results": "fab9258397026b826f065004ea9118f868057ccdde26a42f35ac383ebf6bc2c9",
+      "INVSQRT_003 report": "e45146d625bc7abe421f9c1bd21602c1d51f1f54adf1fef9f24c8771bb408bab",
+      "INVSQRT_003 results": "abed4434c5502f26fa8b4518b8c2d95615201e338e844ec079f66e811c8e89dc",
+      "INVSQRT_004 report": "a683cc209758cf94d7751af844d5566375f121609fb82f758a5a6186108e31ab",
+      "INVSQRT_004 results": "e044f70c0d7c5315aae51ff623fc162184deef533fd96c8cba00bc18d110031a",
+      "INVSQRT_005 report": "de29eb6e6acda4b63b4f71a902bd131d40bb3b01b0e8913adadf0475bf4989dd",
+      "INVSQRT_005 results": "e6e1553542e1bb6e3f819ea82c438d45679bd654a1e62ccdd08439f28cd1204a",
+      "P017 range report": "85f58459e01d7b15b61ce7ff711cedcfd7e8ed9f4f1f14d58ade618c28179877"
+    },
+    "python": {
+      "implementation": "CPython",
+      "numpy": "2.3.5",
+      "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "pytest": "9.0.2",
+      "python": "3.14.4"
+    },
+    "relevant_test_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src pytest -q -p no:cacheprovider tests/test_candidate_width_search.py tests/test_candidate_resource_audit.py tests/test_full_domain_validation.py tests/test_reduced_width_arithmetic.py tests/test_reduced_width_experiment.py tests/test_precision_experiment.py tests/test_contract.py tests/test_reference_math.py tests/test_fixed_point.py tests/test_fixed_point_differential.py tests/test_c01_range_audit.py tests/test_register_width_analysis.py",
+    "relevant_test_result": "381 passed, 0 failed, 0 skipped",
+    "reproduction_command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m invsqrt_opt.candidate_width_search",
+    "source_sha256": {
+      "c01_range_audit.py": "89b27ddb4b5a370a5ba947f1d5c0f551349e64f18ccdfcd51cdc2a958fffdf4b",
+      "candidate_resource_audit.py": "291a4a35c4da4b66afc95b8e1be578c30131b31680c3e43fd177d63b716f3fc9",
+      "candidate_width_search.py": "78440cc366ff5935897136e3d8abfd4838b11416b4290ee2931aff1db7317150",
+      "contract.py": "89e4583d3ba2bd210db93cfc8af66a0609e6fb50ae9789c284c2d1bee904e52e",
+      "fixed_point.py": "f651488160143f8be71e8ac048ad55e64e4aa973fd859c2eca021e1a32ed6eb0",
+      "full_domain_validation.py": "616d731b003a6559cd7bddba6b27806f38253f968a2484df13b358022e9500ec",
+      "precision_experiment.py": "9dcbd07eb1ce94e0e74f12b611abc18b9840fb2f838e9c4e78822ac32e6b8f16",
+      "reduced_width_arithmetic.py": "2020324367fa2b0578559cb8c20d622a2b29acad2c6fc4da579410d83f459353",
+      "reduced_width_experiment.py": "6b38530d3f7377364bdcad6e3ae915d315bb12e45c0b490fcd0eef1b0b1f4ee5",
+      "reference_math.py": "0f803b0a7fbf11d2e4039e5dbc9e0f443dba3c2bf4c16512c9f2f4f94734a743",
+      "register_width_analysis.py": "40f1cd0924778562182562f6a69dc69463783677627c50a59fbb3dbdfdb5dbfb"
+    }
+  },
+  "precision_contract": {
+    "existing_c01_c03_margin": "3.117849769525120885882478783E-8",
+    "existing_c01_c03_maximum_error": "2.842614708013941614117521216687986806611850406336682228951484899913194E-8",
+    "new_candidate_precision_result": "NOT_APPLICABLE_NO_C04",
+    "relative_error_formula": "abs(estimated_phase_turns - beta/sqrt(x)) / (beta/sqrt(x)) <= 2^-24",
+    "threshold": "5.9604644775390625E-8"
+  },
+  "resource_assessment": {
+    "competition_score_claimed": false,
+    "gate_counts": "NOT_AVAILABLE",
+    "official_verifier_or_score": "NOT_AVAILABLE_OR_NOT_RUN",
+    "peak_live_qubits": "UNKNOWN",
+    "peak_live_register_storage": "UNKNOWN",
+    "potential_implication": "Any future proven width reduction could conditionally reduce the corresponding reversible operand/control widths, carry workspace, ancilla footprint, or arithmetic complexity; none is measured by this scalar analysis.",
+    "quantum_savings_claimed": false,
+    "selected_word_sum_is_peak_live_storage": false,
+    "toffoli_or_t_equivalent_cost": "NOT_AVAILABLE"
+  },
+  "schema_version": "1",
+  "width_search": {
+    "additional_opportunities": [],
+    "c04_found": false,
+    "stage_inventory": [
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 22,
+        "decision": "NO_REDUCTION_WITHOUT_CHANGING_FIXED_POINT_WIDTH",
+        "declared_baseline_width_bits": 22,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 3133452,
+        "minimum_input": 1,
+        "minimum_unsigned_width_for_observed_range_bits": 22,
+        "observed_maximum_absolute_value": 3133452,
+        "observed_minimum": 1,
+        "register": "input",
+        "representable_range_at_c03_width": "0..4194303",
+        "scaling": "integer",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 1060851,
+        "unused_capacity_percent_at_c03_width": "25.29266483608837988099572205"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": null,
+        "c03_effective_width_bits": null,
+        "decision": "NO_COMPARABLE_DECLARED_WIDTH",
+        "declared_baseline_width_bits": null,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 1048576,
+        "minimum_unsigned_width_for_observed_range_bits": 4,
+        "observed_maximum_absolute_value": 10,
+        "observed_minimum": 0,
+        "register": "shift_pairs",
+        "representable_range_at_c03_width": null,
+        "scaling": "integer",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": null,
+        "unused_capacity_percent_at_c03_width": null
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 22,
+        "decision": "NO_REDUCTION_WITHOUT_CHANGING_FIXED_POINT_WIDTH",
+        "declared_baseline_width_bits": 22,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1048575,
+        "minimum_input": 1,
+        "minimum_unsigned_width_for_observed_range_bits": 22,
+        "observed_maximum_absolute_value": 4194300,
+        "observed_minimum": 1048576,
+        "register": "normalized",
+        "representable_range_at_c03_width": "0..4194303",
+        "scaling": "integer",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 3,
+        "unused_capacity_percent_at_c03_width": "0.00007152559078349847400152063406"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": null,
+        "c03_effective_width_bits": null,
+        "decision": "NO_COMPARABLE_DECLARED_WIDTH",
+        "declared_baseline_width_bits": null,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 3,
+        "minimum_input": 1,
+        "minimum_unsigned_width_for_observed_range_bits": 2,
+        "observed_maximum_absolute_value": 3,
+        "observed_minimum": 0,
+        "register": "interval_case",
+        "representable_range_at_c03_width": null,
+        "scaling": "integer selector",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": null,
+        "unused_capacity_percent_at_c03_width": null
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 17,
+        "decision": "NO_REDUCTION_WITHOUT_CHANGING_FIXED_POINT_WIDTH",
+        "declared_baseline_width_bits": 17,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 3,
+        "minimum_unsigned_width_for_observed_range_bits": 17,
+        "observed_maximum_absolute_value": 131064,
+        "observed_minimum": 75673,
+        "register": "coefficient_c0",
+        "representable_range_at_c03_width": "0..131071",
+        "scaling": "integer / 2^17",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 7,
+        "unused_capacity_percent_at_c03_width": "0.005340616917548504245790449451"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 16,
+        "decision": "C03_ALREADY_AT_MINIMUM_OBSERVED_WIDTH",
+        "declared_baseline_width_bits": 17,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 3,
+        "minimum_unsigned_width_for_observed_range_bits": 16,
+        "observed_maximum_absolute_value": 65025,
+        "observed_minimum": 12575,
+        "register": "coefficient_c1",
+        "representable_range_at_c03_width": "0..65535",
+        "scaling": "integer / 2^17",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 510,
+        "unused_capacity_percent_at_c03_width": "0.7782101167315175097276264591"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 16,
+        "decision": "C03_ALREADY_AT_MINIMUM_OBSERVED_WIDTH",
+        "declared_baseline_width_bits": 17,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 3,
+        "minimum_unsigned_width_for_observed_range_bits": 16,
+        "observed_maximum_absolute_value": 43596,
+        "observed_minimum": 2956,
+        "register": "coefficient_c2",
+        "representable_range_at_c03_width": "0..65535",
+        "scaling": "integer / 2^17",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 21939,
+        "unused_capacity_percent_at_c03_width": "33.47676813916227969787136645"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 15,
+        "decision": "C03_ALREADY_AT_MINIMUM_OBSERVED_WIDTH",
+        "declared_baseline_width_bits": 17,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 3,
+        "minimum_unsigned_width_for_observed_range_bits": 15,
+        "observed_maximum_absolute_value": 19499,
+        "observed_minimum": 518,
+        "register": "coefficient_c3",
+        "representable_range_at_c03_width": "0..32767",
+        "scaling": "integer / 2^17",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 13268,
+        "unused_capacity_percent_at_c03_width": "40.49195837275307473982970672"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 16,
+        "decision": "C03_ALREADY_AT_MINIMUM_OBSERVED_WIDTH",
+        "declared_baseline_width_bits": 17,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 4094,
+        "minimum_unsigned_width_for_observed_range_bits": 16,
+        "observed_maximum_absolute_value": 43596,
+        "observed_minimum": 2441,
+        "register": "horner_r1",
+        "representable_range_at_c03_width": "0..65535",
+        "scaling": "integer / 2^17",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 21939,
+        "unused_capacity_percent_at_c03_width": "33.47676813916227969787136645"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 16,
+        "decision": "C03_ALREADY_AT_MINIMUM_OBSERVED_WIDTH",
+        "declared_baseline_width_bits": 17,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 16382,
+        "minimum_unsigned_width_for_observed_range_bits": 16,
+        "observed_maximum_absolute_value": 65025,
+        "observed_minimum": 10139,
+        "register": "horner_r2",
+        "representable_range_at_c03_width": "0..65535",
+        "scaling": "integer / 2^17",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 510,
+        "unused_capacity_percent_at_c03_width": "0.7782101167315175097276264591"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 17,
+        "decision": "NO_REDUCTION_WITHOUT_CHANGING_FIXED_POINT_WIDTH",
+        "declared_baseline_width_bits": 17,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 65534,
+        "minimum_unsigned_width_for_observed_range_bits": 17,
+        "observed_maximum_absolute_value": 131064,
+        "observed_minimum": 65543,
+        "register": "horner_r3",
+        "representable_range_at_c03_width": "0..131071",
+        "scaling": "integer / 2^17",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 7,
+        "unused_capacity_percent_at_c03_width": "0.005340616917548504245790449451"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 28,
+        "decision": "NO_REDUCTION_WITHOUT_CHANGING_FIXED_POINT_WIDTH",
+        "declared_baseline_width_bits": 28,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 65534,
+        "minimum_unsigned_width_for_observed_range_bits": 28,
+        "observed_maximum_absolute_value": 268402689,
+        "observed_minimum": 67123200,
+        "register": "square",
+        "representable_range_at_c03_width": "0..268435455",
+        "scaling": "integer / 2^28",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 32766,
+        "unused_capacity_percent_at_c03_width": "0.01220628623741226731766859933"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 29,
+        "decision": "C03_ALREADY_AT_MINIMUM_OBSERVED_WIDTH",
+        "declared_baseline_width_bits": 30,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 3012415,
+        "minimum_input": 49063,
+        "minimum_unsigned_width_for_observed_range_bits": 29,
+        "observed_maximum_absolute_value": 268513234,
+        "observed_minimum": 268399587,
+        "register": "mantissa_product",
+        "representable_range_at_c03_width": "0..536870911",
+        "scaling": "integer / 2^28",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 268357677,
+        "unused_capacity_percent_at_c03_width": "49.98551262539906916282897659"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": null,
+        "c03_effective_width_bits": null,
+        "decision": "NO_COMPARABLE_DECLARED_WIDTH",
+        "declared_baseline_width_bits": null,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 49063,
+        "minimum_input": 3012415,
+        "minimum_unsigned_width_for_observed_range_bits": 30,
+        "observed_maximum_absolute_value": 536906781,
+        "observed_minimum": 536793134,
+        "register": "newton_correction",
+        "representable_range_at_c03_width": null,
+        "scaling": "integer / 2^28",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": null,
+        "unused_capacity_percent_at_c03_width": null
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 30,
+        "decision": "NO_REDUCTION_WITHOUT_CHANGING_FIXED_POINT_WIDTH",
+        "declared_baseline_width_bits": 30,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 1048575,
+        "minimum_unsigned_width_for_observed_range_bits": 30,
+        "observed_maximum_absolute_value": 1073741806,
+        "observed_minimum": 536871164,
+        "register": "newton_result_before_denormalization",
+        "representable_range_at_c03_width": "0..1073741823",
+        "scaling": "integer / 2^29",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 17,
+        "unused_capacity_percent_at_c03_width": "0.000001583248378320828432516035095"
+      },
+      {
+        "additional_width_reduction_bits_vs_c03": 0,
+        "c03_effective_width_bits": 40,
+        "decision": "NO_REDUCTION_WITHOUT_CHANGING_FIXED_POINT_WIDTH",
+        "declared_baseline_width_bits": 40,
+        "evidence_classification": "EXHAUSTIVELY_OBSERVED",
+        "maximum_input": 1,
+        "minimum_input": 3133452,
+        "minimum_unsigned_width_for_observed_range_bits": 40,
+        "observed_maximum_absolute_value": 1099511609344,
+        "observed_minimum": 621138295,
+        "register": "phase_numerator",
+        "representable_range_at_c03_width": "0..1099511627775",
+        "scaling": "integer / 2^40 turns",
+        "signedness": "unsigned",
+        "unused_capacity_at_c03_width": 18431,
+        "unused_capacity_percent_at_c03_width": "0.000001676289684839208611888206368"
+      }
+    ]
+  },
+  "width_semantics": {
+    "analytical_fact": "For a given nonnegative maximum M, ceil(log2(M+1)) bits (equivalently bit_length(M), with one bit for zero) represent the observed interval without truncation.",
+    "evidence_limitation": "The maxima are exhaustively observed for the finite documented input domain, not a proof of bounds outside it or of circuit semantics.",
+    "minimum_width_formula": "max(1, maximum_observed.bit_length())",
+    "precision_and_truncation": "The widths for square, Newton result and phase encode the source's fractional precision; reducing their width below the observed-value minimum would overflow, while reducing fractional precision or moving truncation is a different candidate and is not justified by this search.",
+    "unused_range_note": "Most candidate words have unused capacity, but reducing width below bit_length(maximum) cannot represent the observed maximum. Unused capacity above that minimum is not itself a safe extra bit."
+  }
+}

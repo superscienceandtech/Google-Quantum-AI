@@ -449,13 +449,20 @@ def _read_bounded_pipe(
     descriptor = stream.fileno()
     try:
         while not stop_event.is_set():
-            readable, _, _ = select.select([descriptor], [], [], 0.1)
-            if not readable:
-                continue
-            try:
-                chunk = os.read(descriptor, _SUBPROCESS_PIPE_CHUNK_SIZE)
-            except BlockingIOError:
-                continue
+            if os.name == "nt":
+                try:
+                    chunk = os.read(descriptor, _SUBPROCESS_PIPE_CHUNK_SIZE)
+                except BlockingIOError:
+                    time.sleep(0.01)
+                    continue
+            else:
+                readable, _, _ = select.select([descriptor], [], [], 0.1)
+                if not readable:
+                    continue
+                try:
+                    chunk = os.read(descriptor, _SUBPROCESS_PIPE_CHUNK_SIZE)
+                except BlockingIOError:
+                    continue
             if not chunk:
                 break
             remaining = limit - len(captured)
@@ -481,12 +488,17 @@ def _write_subprocess_input(
     offset = 0
     try:
         while offset < len(payload) and not stop_event.is_set():
-            _, writable, _ = select.select([], [descriptor], [], 0.1)
-            if not writable:
-                continue
+            if os.name == "nt":
+                pass
+            else:
+                _, writable, _ = select.select([], [descriptor], [], 0.1)
+                if not writable:
+                    continue
             try:
                 written = os.write(descriptor, payload[offset:])
             except BlockingIOError:
+                if os.name == "nt":
+                    time.sleep(0.01)
                 continue
             if written <= 0:
                 raise OSError("compiler request pipe accepted no data")
@@ -598,7 +610,15 @@ class SubprocessCompilerExecutor:
         ):
             raise ValueError("configuration_fingerprint_key must contain at least 32 bytes")
         if isolation_backend is None:
-            isolation_backend = PosixProcessGroupBackend()
+            if os.name == "posix":
+                isolation_backend = PosixProcessGroupBackend()
+            elif os.name == "nt":
+                isolation_backend = WindowsProcessJobBackend()
+            else:
+                raise OSError(
+                    errno.ENOTSUP,
+                    "a supported process isolation backend is unavailable on this platform",
+                )
         if not all(
             type(value) is str and value and not any(ord(ch) < 32 for ch in value)
             for value in (
@@ -1056,6 +1076,335 @@ class PosixProcessGroupBackend:
 
     def terminate(self, process: subprocess.Popen) -> Tuple[str, ...]:
         return SubprocessCompilerExecutor._terminate_process_group(process)
+
+
+class WindowsProcessJobBackend:
+    """Terminate a direct process and descendants assigned to a Windows Job Object."""
+
+    name = "windows-job-object"
+    version = "1"
+    containment_scope = "direct-process-and-assigned-descendants"
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
+    JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x00000800
+
+    def __init__(self) -> None:
+        if os.name != "nt":
+            raise OSError(
+                errno.ENOTSUP,
+                "Windows Job Object process lifecycle is unavailable on this platform",
+            )
+
+    def launch(
+        self,
+        command: Sequence[str],
+        *,
+        cwd: Path,
+        environment: Mapping[str, str],
+    ) -> subprocess.Popen:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create_job = kernel32.CreateJobObjectW
+        create_job.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
+        create_job.restype = wintypes.HANDLE
+        set_info = kernel32.SetInformationJobObject
+        set_info.argtypes = (
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.LPVOID,
+            wintypes.DWORD,
+        )
+        set_info.restype = wintypes.BOOL
+        assign_process = kernel32.AssignProcessToJobObject
+        assign_process.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+        assign_process.restype = wintypes.BOOL
+        close_handle = kernel32.CloseHandle
+        close_handle.argtypes = (wintypes.HANDLE,)
+        close_handle.restype = wintypes.BOOL
+
+        job = create_job(None, None)
+        invalid_handle = ctypes.c_void_p(-1).value
+        if job is None or job == invalid_handle:
+            raise OSError(
+                errno.EIO,
+                f"could not create Windows Job Object: "
+                f"{ctypes.WinError(ctypes.get_last_error())}",
+            )
+
+        class IoCounters(ctypes.Structure):
+            _fields_ = [
+                ("read_operation_count", ctypes.c_ulonglong),
+                ("write_operation_count", ctypes.c_ulonglong),
+                ("other_operation_count", ctypes.c_ulonglong),
+                ("read_transfer_count", ctypes.c_ulonglong),
+                ("write_transfer_count", ctypes.c_ulonglong),
+                ("other_transfer_count", ctypes.c_ulonglong),
+            ]
+
+        class BasicLimitInformation(ctypes.Structure):
+            _fields_ = [
+                ("per_process_user_time_limit", ctypes.c_longlong),
+                ("per_job_user_time_limit", ctypes.c_longlong),
+                ("limit_flags", wintypes.DWORD),
+                ("minimum_working_set_size", ctypes.c_size_t),
+                ("maximum_working_set_size", ctypes.c_size_t),
+                ("active_process_limit", wintypes.DWORD),
+                ("affinity", ctypes.c_size_t),
+                ("priority_class", wintypes.DWORD),
+                ("scheduling_class", wintypes.DWORD),
+            ]
+
+        class ExtendedLimitInformation(ctypes.Structure):
+            _fields_ = [
+                ("basic_limit_information", BasicLimitInformation),
+                ("io_info", IoCounters),
+                ("process_memory_limit", ctypes.c_size_t),
+                ("job_memory_limit", ctypes.c_size_t),
+                ("peak_process_memory_used", ctypes.c_size_t),
+                ("peak_job_memory_used", ctypes.c_size_t),
+            ]
+
+        information = ExtendedLimitInformation()
+        information.basic_limit_information.limit_flags = (
+            self.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            | self.JOB_OBJECT_LIMIT_BREAKAWAY_OK
+        )
+        if not set_info(
+            job,
+            9,
+            ctypes.byref(information),
+            ctypes.sizeof(information),
+        ):
+            error = ctypes.WinError(ctypes.get_last_error())
+            close_handle(job)
+            raise OSError(errno.EIO, f"could not configure Windows Job Object: {error}")
+
+        try:
+            process = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                bufsize=0,
+                cwd=cwd,
+                env=dict(environment),
+                close_fds=True,
+                creationflags=(
+                    0x00000004
+                    | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
+                ),
+            )
+        except BaseException:
+            close_handle(job)
+            raise
+
+        open_process = kernel32.OpenProcess
+        open_process.argtypes = (
+            wintypes.DWORD,
+            wintypes.BOOL,
+            wintypes.DWORD,
+        )
+        open_process.restype = wintypes.HANDLE
+        process_handle = open_process(
+            0x00000100 | 0x00000001,
+            False,
+            process.pid,
+        )
+        invalid_process_handle = ctypes.c_void_p(-1).value
+        if process_handle is None or process_handle == invalid_process_handle:
+            close_handle(job)
+            process.kill()
+            process.wait(timeout=_SUBPROCESS_JOIN_TIMEOUT_SECONDS)
+            raise OSError(
+                errno.EIO,
+                f"could not open the Windows child process: "
+                f"{ctypes.WinError(ctypes.get_last_error())}",
+            )
+        try:
+            if not assign_process(job, process_handle):
+                raise OSError(
+                    errno.EPERM,
+                    f"could not assign the Windows child process to its Job Object: "
+                    f"{ctypes.WinError(ctypes.get_last_error())}",
+                )
+        except BaseException:
+            close_handle(job)
+            process.kill()
+            process.wait(timeout=_SUBPROCESS_JOIN_TIMEOUT_SECONDS)
+            raise
+        finally:
+            close_handle(process_handle)
+
+        class ThreadEntry32(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", wintypes.DWORD),
+                ("cntUsage", wintypes.DWORD),
+                ("th32ThreadID", wintypes.DWORD),
+                ("th32OwnerProcessID", wintypes.DWORD),
+                ("tpBasePri", wintypes.LONG),
+                ("tpDeltaPri", wintypes.LONG),
+                ("dwFlags", wintypes.DWORD),
+            ]
+
+        create_snapshot = kernel32.CreateToolhelp32Snapshot
+        create_snapshot.argtypes = (
+            wintypes.DWORD,
+            wintypes.DWORD,
+        )
+        create_snapshot.restype = wintypes.HANDLE
+        snapshot = kernel32.CreateToolhelp32Snapshot(
+            0x00000004,
+            process.pid,
+        )
+        invalid_snapshot = ctypes.c_void_p(-1).value
+        thread_handle = None
+        if snapshot is None or snapshot == invalid_snapshot:
+            close_handle(job)
+            process.kill()
+            process.wait(timeout=_SUBPROCESS_JOIN_TIMEOUT_SECONDS)
+            raise OSError(
+                errno.EIO,
+                f"could not enumerate the suspended Windows child thread: "
+                f"{ctypes.WinError(ctypes.get_last_error())}",
+            )
+        try:
+            thread_entry = ThreadEntry32()
+            thread_entry.dwSize = ctypes.sizeof(ThreadEntry32)
+            thread32_first = kernel32.Thread32First
+            thread32_first.argtypes = (
+                wintypes.HANDLE,
+                ctypes.POINTER(ThreadEntry32),
+            )
+            thread32_first.restype = wintypes.BOOL
+            thread32_next = kernel32.Thread32Next
+            thread32_next.argtypes = (
+                wintypes.HANDLE,
+                ctypes.POINTER(ThreadEntry32),
+            )
+            thread32_next.restype = wintypes.BOOL
+            if not thread32_first(snapshot, ctypes.byref(thread_entry)):
+                raise OSError(
+                    errno.EIO,
+                    f"could not locate the suspended Windows child thread: "
+                    f"{ctypes.WinError(ctypes.get_last_error())}",
+                )
+            thread_id = None
+            while True:
+                if thread_entry.th32OwnerProcessID == process.pid:
+                    thread_id = thread_entry.th32ThreadID
+                    break
+                if not thread32_next(snapshot, ctypes.byref(thread_entry)):
+                    break
+            if thread_id is None:
+                raise OSError(
+                    errno.ENOENT,
+                    "could not locate a thread owned by the suspended Windows child",
+                )
+            open_thread = kernel32.OpenThread
+            open_thread.argtypes = (
+                wintypes.DWORD,
+                wintypes.BOOL,
+                wintypes.DWORD,
+            )
+            open_thread.restype = wintypes.HANDLE
+            thread_handle = open_thread(0x00000002, False, thread_id)
+            if thread_handle is None or thread_handle == invalid_handle:
+                raise OSError(
+                    errno.EIO,
+                    f"could not open the suspended Windows child thread: "
+                    f"{ctypes.WinError(ctypes.get_last_error())}",
+                )
+            resume_thread = kernel32.ResumeThread
+            resume_thread.argtypes = (wintypes.HANDLE,)
+            resume_thread.restype = wintypes.DWORD
+            previous_suspend_count = resume_thread(thread_handle)
+            if previous_suspend_count == 0xFFFFFFFF:
+                raise OSError(
+                    errno.EIO,
+                    f"could not resume the suspended Windows child: "
+                    f"{ctypes.WinError(ctypes.get_last_error())}",
+                )
+        except BaseException:
+            terminate_job = kernel32.TerminateJobObject
+            terminate_job.argtypes = (wintypes.HANDLE, wintypes.UINT)
+            terminate_job.restype = wintypes.BOOL
+            terminate_job(job, 1)
+            close_handle(job)
+            try:
+                process.kill()
+                process.wait(timeout=_SUBPROCESS_JOIN_TIMEOUT_SECONDS)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            raise
+        finally:
+            close_handle(snapshot)
+            if thread_handle is not None:
+                close_handle(thread_handle)
+
+        setattr(process, "_qai_windows_job_handle", int(job))
+        setattr(process, "_qai_windows_job_close_handle", close_handle)
+        return process
+
+    def terminate(self, process: subprocess.Popen) -> Tuple[str, ...]:
+        import ctypes
+        from ctypes import wintypes
+
+        diagnostics = []
+        try:
+            process.send_signal(signal.CTRL_BREAK_EVENT)
+            diagnostics.append("CTRL_BREAK_EVENT sent to Windows process group")
+        except (AttributeError, OSError, ValueError) as error:
+            diagnostics.append(
+                f"Windows graceful break failed ({type(error).__name__})"
+            )
+
+        try:
+            process.wait(timeout=_SUBPROCESS_TERMINATE_GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            pass
+        except OSError as error:
+            diagnostics.append(f"Windows direct-child wait failed ({type(error).__name__})")
+
+        job = getattr(process, "_qai_windows_job_handle", None)
+        close_handle = getattr(process, "_qai_windows_job_close_handle", None)
+        if job is not None:
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            terminate_job = kernel32.TerminateJobObject
+            terminate_job.argtypes = (wintypes.HANDLE, wintypes.UINT)
+            terminate_job.restype = wintypes.BOOL
+            if not terminate_job(wintypes.HANDLE(job), 1):
+                diagnostics.append(
+                    f"Windows Job Object termination failed "
+                    f"({ctypes.WinError(ctypes.get_last_error())})"
+                )
+            else:
+                diagnostics.append("Windows Job Object terminated")
+            if close_handle is not None:
+                close_result = close_handle(wintypes.HANDLE(job))
+                if not close_result:
+                    diagnostics.append(
+                        "Windows Job Object handle close failed "
+                        f"({ctypes.WinError(ctypes.get_last_error())})"
+                    )
+            setattr(process, "_qai_windows_job_handle", None)
+
+        try:
+            process.wait(timeout=_SUBPROCESS_JOIN_TIMEOUT_SECONDS)
+            diagnostics.append("direct child reaped")
+        except subprocess.TimeoutExpired:
+            try:
+                process.kill()
+                process.wait(timeout=_SUBPROCESS_JOIN_TIMEOUT_SECONDS)
+                diagnostics.append("direct child reaped after forced kill")
+            except (OSError, subprocess.TimeoutExpired) as error:
+                diagnostics.append(
+                    f"direct child could not be reaped ({type(error).__name__})"
+                )
+        except OSError as error:
+            diagnostics.append(f"direct child reap failed ({type(error).__name__})")
+        return tuple(diagnostics)
 
 
 class VerificationStatus(str, Enum):

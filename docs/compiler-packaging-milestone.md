@@ -102,34 +102,43 @@ opened output directory, nor do they constitute a sandbox.
 
 The artifact handoff utilities are read-only and do not extract archive
 members. Archive paths and duplicate/colliding names are validated, archive
-metadata and decompressed-byte counts are bounded, and archive symlink,
-hard-link, and special-file entries are rejected. Filesystem artifact intake
-is not race-free confinement: the initial `lstat`/path-resolution checks do
-not pin parent directories, and a parent component can be replaced before a
-later open. On POSIX, `O_NOFOLLOW` protects the final component where
-available, but does not anchor parents. On Windows, the implementation does
-not use an opened handle with `FILE_FLAG_OPEN_REPARSE_POINT` for artifact
-intake; reparse-point replacement behavior is unverified and final-component
-checks can race the open. Treat the artifact root as trusted against concurrent
-hostile mutation. A stronger cross-platform guarantee requires descriptor-
-relative or handle-relative traversal and native Windows regression testing;
-no such guarantee is made here.
+ZIP central-directory metadata, TAR/PAX metadata estimates and
+decompressed-byte counts are bounded, and archive symlink, hard-link, and
+special-file entries are rejected. POSIX artifact and manifest intake now walks
+directory components with `O_NOFOLLOW`/`O_DIRECTORY` descriptor-relative opens;
+component replacement is rejected and the final component is opened no-follow.
+This is stronger than the earlier resolve/reopen flow but is not a trusted-root
+guarantee against every ordinary-directory replacement before a component is
+opened. On Windows, artifact files use `CreateFileW` with
+`FILE_FLAG_OPEN_REPARSE_POINT`, handle attribute inspection, and static parent
+reparse checks; concurrent parent replacement remains possible and native
+reparse behavior is not race-free. Treat artifact roots as trusted against
+concurrent hostile mutation unless a broader handle-relative implementation is
+adopted.
 
 Local validation on Windows 11 / CPython 3.12.10 passed the combined KMX and
-artifact-handoff suites (58 tests, nine platform-specific skips); a broader
+artifact-handoff suites (58 tests, nine platform-specific skips). Native
+Windows 3.12 Job Object and timeout tests have passed directly. A broader
 non-packaging run on CPython 3.14.7 passed 167 tests with 104
 platform-specific skips.
 Windows final-input and parent-symlink reparse checks passed, but these local
 runs do not cover the complete repository Windows Python 3.10/3.12/3.13 CI
-matrix or prove race resistance. Windows process-tree termination is not
-implemented or validated. The locked full suite and packaging build were run
-under CPython 3.12.3 on WSL2; the native Windows package-build test was not
-run because no Windows `uv` executable was available.
+matrix or prove race resistance. The locked full suite and packaging build were
+run under CPython 3.12.3 on WSL2; the native Windows package-build test was
+not run because no Windows `uv` executable was available.
 
-The compiler subprocess implementation currently requires POSIX process-group
-support. It captures at most 16 MiB of protocol stdout and 256 KiB of stderr,
-enforces a wall-clock timeout, and terminates/reaps the managed POSIX process
-group. A detached process can outlive that group. The implementation does not
-provide CPU, memory, filesystem, or network isolation. Windows process-tree
-termination is not implemented or validated. Packaging and local tests do not
-establish official benchmark or compiler compatibility.
+The compiler subprocess implementation captures at most 16 MiB of protocol
+stdout and 256 KiB of stderr and enforces a wall-clock timeout. POSIX uses a
+managed process group; a detached process can outlive that group. Windows uses
+`WindowsProcessJobBackend` to assign the direct child to a KILL_ON_JOB_CLOSE
+Job Object after creating the child suspended. It resumes the primary thread
+only after successful assignment, sends a CTRL_BREAK_EVENT grace signal,
+terminates the job if needed, closes the job handle, and reaps the direct child.
+Native Windows 3.12 testing has validated suspended assignment, normal
+completion, repeated execution, direct launch/cleanup, attached descendants,
+and descendants spawned immediately by the child.
+Assignment or termination failures are diagnosed and do not become successful
+fallback cleanup. The implementation does not provide CPU, memory, filesystem,
+or network isolation, and Windows does not provide the POSIX
+descriptor-relative guarantees described above. Packaging and local tests do
+not establish official benchmark or compiler compatibility.

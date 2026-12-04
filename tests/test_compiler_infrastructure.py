@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import stat
+import subprocess
 import sys
 import threading
 import tempfile
@@ -119,6 +120,185 @@ class TestDoubleVerifier:
         if self.malformed:
             return {"status": "passed"}
         return VerificationResult(self.status)
+
+@unittest.skipUnless(os.name == "nt", "native Windows process job required")
+class NativeWindowsProcessBackendTests(unittest.TestCase):
+    def test_windows_job_backend_normal_completion_closes_job_handle(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["WindowsProcessJobBackend"],
+        )
+        backend = module.WindowsProcessJobBackend()
+        process = backend.launch(
+            [sys.executable, "-c", "print('completed')"],
+            cwd=Path.cwd(),
+            environment={},
+        )
+        stdout = process.stdout.read()
+        process.wait(timeout=5)
+        diagnostics = backend.terminate(process)
+        for pipe in (process.stdin, process.stdout, process.stderr):
+            if pipe is not None:
+                pipe.close()
+        self.assertIn(b"completed", stdout)
+        self.assertEqual(process.returncode, 0)
+        self.assertTrue(
+            any("job" in item.lower() or "reaped" in item.lower()
+                for item in diagnostics)
+        )
+
+    def test_windows_job_backend_creates_process_suspended_for_assignment(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["WindowsProcessJobBackend"],
+        )
+        backend = module.WindowsProcessJobBackend()
+        real_popen = subprocess.Popen
+        observed_creation_flags = []
+
+        def suspended_popen(*args, **kwargs):
+            creationflags = kwargs.get("creationflags", 0)
+            observed_creation_flags.append(creationflags)
+            self.assertTrue(
+                creationflags & 0x00000004,
+                "child must be created suspended before Job Object assignment",
+            )
+            return real_popen(*args, **kwargs)
+
+        with patch("tools.compiler_infrastructure.subprocess.Popen", side_effect=suspended_popen):
+            process = backend.launch(
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                cwd=Path.cwd(),
+                environment={},
+            )
+        self.assertTrue(observed_creation_flags)
+        diagnostics = backend.terminate(process)
+        process.wait(timeout=5)
+        for pipe in (process.stdin, process.stdout, process.stderr):
+            if pipe is not None:
+                pipe.close()
+        self.assertNotEqual(process.poll(), None)
+        self.assertTrue(any("job" in item.lower() for item in diagnostics))
+
+    def test_windows_job_backend_launch_and_terminate(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["WindowsProcessJobBackend"],
+        )
+        backend_type = getattr(module, "WindowsProcessJobBackend", None)
+        if backend_type is None:
+            self.fail("WindowsProcessJobBackend is not implemented")
+        backend = backend_type()
+        process = backend.launch(
+            [sys.executable, "-c", "import time; time.sleep(30)"],
+            cwd=Path.cwd(),
+            environment={},
+        )
+        time.sleep(0.1)
+        diagnostics = backend.terminate(process)
+        process.wait(timeout=5)
+        for pipe in (process.stdin, process.stdout, process.stderr):
+            if pipe is not None:
+                pipe.close()
+        self.assertNotEqual(process.poll(), None)
+        self.assertTrue(any("job" in item.lower() for item in diagnostics))
+
+    def test_windows_job_backend_repeated_execution_closes_resources(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["WindowsProcessJobBackend"],
+        )
+        backend = module.WindowsProcessJobBackend()
+        for index in range(5):
+            process = backend.launch(
+                [
+                    sys.executable,
+                    "-c",
+                    "import time; time.sleep(30)",
+                ],
+                cwd=Path.cwd(),
+                environment={},
+            )
+            time.sleep(0.05)
+            diagnostics = backend.terminate(process)
+            process.wait(timeout=5)
+            for pipe in (process.stdin, process.stdout, process.stderr):
+                if pipe is not None:
+                    pipe.close()
+            self.assertNotEqual(process.poll(), None)
+            self.assertTrue(
+                any("job" in item.lower() or "reaped" in item.lower()
+                    for item in diagnostics),
+                f"iteration {index} did not report bounded cleanup",
+            )
+
+    def test_windows_executor_timeout_stops_immediately_spawned_descendant(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["WindowsProcessJobBackend", "SubprocessCompilerExecutor",
+                      "CompilerProcessTimeout"],
+        )
+        executor = module.SubprocessCompilerExecutor(
+            (
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess,sys,time;"
+                    "subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'],"
+                    "close_fds=False);"
+                    "time.sleep(30)"
+                ),
+            ),
+            "windows-immediate-descendant",
+            "test-version",
+            timeout_seconds=1.5,
+            environment={},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "outputs"
+            output.mkdir()
+            context = module.ExecutionContext(root, output, None)
+            started = time.monotonic()
+            with self.assertRaises(module.CompilerProcessTimeout):
+                executor.compile(module.CompilationRequest("windows-immediate-1"), context)
+            elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 10.0)
+
+    def test_windows_executor_timeout_terminates_attached_descendant(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["WindowsProcessJobBackend", "SubprocessCompilerExecutor",
+                      "CompilerProcessTimeout"],
+        )
+        executor = module.SubprocessCompilerExecutor(
+            (
+                sys.executable,
+                "-c",
+                (
+                    "import subprocess,sys,time;"
+                    "subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']);"
+                    "time.sleep(30)"
+                ),
+            ),
+            "windows-test-compiler",
+            "test-version",
+            timeout_seconds=1.5,
+            environment={},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "outputs"
+            output.mkdir()
+            context = module.ExecutionContext(root, output, None)
+            started = time.monotonic()
+            with self.assertRaises(module.CompilerProcessTimeout):
+                executor.compile(
+                    module.CompilationRequest("windows-job-1"),
+                    context,
+                )
+            elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 10.0)
 
 
 @unittest.skipUnless(DIR_FD_SUPPORTED, "descriptor-relative filesystem APIs are required")

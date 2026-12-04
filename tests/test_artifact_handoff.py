@@ -19,6 +19,167 @@ from tools.artifact_handoff import (
 
 
 class ArtifactHandoffTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative replacement test")
+    def test_hash_rejects_parent_directory_replacement_at_open(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            parent = root / "parent"
+            parent.mkdir()
+            moved = root / "moved"
+            replacement = root / "replacement"
+            replacement.mkdir()
+            source = parent / "artifact.bin"
+            source.write_bytes(b"trusted")
+            (replacement / "artifact.bin").write_bytes(b"outside")
+            real_open = os.open
+            replaced = False
+
+            def replace_parent_before_open(path, flags, *args, **kwargs):
+                nonlocal replaced
+                if path == "parent" and not replaced:
+                    replaced = True
+                    os.rename(parent, moved)
+                    os.symlink(replacement, parent, target_is_directory=True)
+                return real_open(path, flags, *args, **kwargs)
+
+            dir_fd_functions = os.supports_dir_fd
+            with patch(
+                "tools.artifact_handoff.os.open",
+                side_effect=replace_parent_before_open,
+            ) as patched_open:
+                with patch(
+                    "tools.artifact_handoff.os.supports_dir_fd",
+                    dir_fd_functions | {patched_open},
+                ):
+                    with self.assertRaises(HandoffError):
+                        sha256_file(source)
+
+            self.assertTrue(replaced)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative replacement test")
+    def test_manifest_stays_in_opened_root_if_root_is_replaced_before_file_open(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "artifacts"
+            root.mkdir()
+            (root / "artifact.bin").write_bytes(b"trusted")
+            moved = root.with_name("moved")
+            replacement = root.with_name("replacement")
+            replacement.mkdir()
+            (replacement / "artifact.bin").write_bytes(b"outside")
+            manifest = {
+                "schema_version": 1,
+                "artifacts": [{
+                    "artifact_id": "artifact-1",
+                    "benchmark": "shared",
+                    "original_filename": "artifact.bin",
+                    "artifact_type": "official_competition",
+                    "source": "test",
+                    "retrieval_timestamp": None,
+                    "file_size_bytes": 7,
+                    "sha256": None,
+                    "version_or_commit": None,
+                    "license_or_access_restriction": "unknown",
+                    "classification": "locally_generated",
+                    "verification_status": "LOCAL",
+                    "redistribution_allowed": False,
+                    "secret_or_salt_included": False,
+                }],
+            }
+            real_open = os.open
+            replaced = False
+
+            def replace_root_before_file_open(path, flags, *args, **kwargs):
+                nonlocal replaced
+                if path == "artifact.bin" and kwargs.get("dir_fd") is not None and not replaced:
+                    replaced = True
+                    os.rename(root, moved)
+                    os.symlink(replacement, root, target_is_directory=True)
+                return real_open(path, flags, *args, **kwargs)
+
+            dir_fd_functions = os.supports_dir_fd
+            with patch(
+                "tools.artifact_handoff.os.open",
+                side_effect=replace_root_before_file_open,
+            ) as patched_open:
+                with patch(
+                    "tools.artifact_handoff.os.supports_dir_fd",
+                    dir_fd_functions | {patched_open},
+                ):
+                    report = verify_manifest(manifest, root)
+
+            self.assertTrue(replaced)
+            self.assertEqual(
+                report["results"][0]["status"],
+                "HASH_COMPUTED — AUTHENTICITY_NOT_INDEPENDENTLY_ESTABLISHED",
+            )
+            self.assertEqual(report["results"][0]["file_size_bytes"], 7)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative replacement test")
+    def test_tar_metadata_limit_is_enforced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "metadata.tar"
+            with tarfile.open(path, "w", format=tarfile.PAX_FORMAT) as archive:
+                info = tarfile.TarInfo("payload")
+                info.pax_headers["comment"] = "x" * 4096
+                info.size = 1
+                archive.addfile(info, io.BytesIO(b"x"))
+
+            with self.assertRaisesRegex(HandoffError, "metadata"):
+                inspect_archive(path, ArchiveLimits(max_metadata_bytes=64))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative replacement test")
+    def test_manifest_rejects_parent_directory_replacement_at_open(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "artifacts"
+            root.mkdir()
+            (root / "artifact.bin").write_bytes(b"trusted")
+            moved = root.with_name("moved")
+            replacement = root.with_name("replacement")
+            replacement.mkdir()
+            (replacement / "artifact.bin").write_bytes(b"outside")
+            manifest = {
+                "schema_version": 1,
+                "artifacts": [{
+                    "artifact_id": "artifact-1",
+                    "benchmark": "shared",
+                    "original_filename": "artifact.bin",
+                    "artifact_type": "official_competition",
+                    "source": "test",
+                    "retrieval_timestamp": None,
+                    "file_size_bytes": 6,
+                    "sha256": None,
+                    "version_or_commit": None,
+                    "license_or_access_restriction": "unknown",
+                    "classification": "locally_generated",
+                    "verification_status": "LOCAL",
+                    "redistribution_allowed": False,
+                    "secret_or_salt_included": False,
+                }],
+            }
+            real_open = os.open
+            replaced = False
+
+            def replace_root_before_open(path, flags, *args, **kwargs):
+                nonlocal replaced
+                if path == "artifacts" and not replaced:
+                    replaced = True
+                    os.rename(root, moved)
+                    os.symlink(replacement, root, target_is_directory=True)
+                return real_open(path, flags, *args, **kwargs)
+
+            dir_fd_functions = os.supports_dir_fd
+            with patch(
+                "tools.artifact_handoff.os.open",
+                side_effect=replace_root_before_open,
+            ) as patched_open:
+                with patch(
+                    "tools.artifact_handoff.os.supports_dir_fd",
+                    dir_fd_functions | {patched_open},
+                ):
+                    with self.assertRaises(HandoffError):
+                        verify_manifest(manifest, root)
+            self.assertTrue(replaced)
+
     def test_hash_rejects_filesystem_symlinks(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

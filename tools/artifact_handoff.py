@@ -58,27 +58,248 @@ class ArchiveMember:
     compressed_size: Optional[int] = None
 
 
-def _open_regular_file(path: Path, description: str) -> BinaryIO:
-    try:
-        initial = os.lstat(path)
-    except OSError as error:
-        raise HandoffError(f"cannot inspect {description}") from error
-    if stat.S_ISLNK(initial.st_mode):
-        raise HandoffError(f"{description} must not be a symbolic link")
+def _open_directory_descriptor(path: Path) -> int:
+    if (
+        os.name != "posix"
+        or not hasattr(os, "O_NOFOLLOW")
+        or not hasattr(os, "O_DIRECTORY")
+        or os.open not in os.supports_dir_fd
+    ):
+        raise HandoffError("descriptor-relative directory traversal is unavailable")
 
-    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
-    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    flags |= getattr(os, "O_CLOEXEC", 0)
+    if path.is_absolute():
+        descriptor = os.open(path.anchor, flags)
+        components = path.parts[1:]
+    else:
+        descriptor = os.open(".", flags)
+        components = path.parts
+
     try:
-        descriptor = os.open(path, flags)
-    except OSError as error:
-        if error.errno == errno.ELOOP:
-            raise HandoffError(f"{description} must not be a symbolic link") from error
-        raise HandoffError(f"cannot open {description}") from error
+        for component in components:
+            if component in {"", ".", ".."}:
+                continue
+            try:
+                next_descriptor = os.open(component, flags, dir_fd=descriptor)
+            except OSError as error:
+                raise HandoffError(
+                    f"cannot safely traverse directory component: {component}"
+                ) from error
+            try:
+                os.close(descriptor)
+            except OSError:
+                os.close(next_descriptor)
+                raise
+            descriptor = next_descriptor
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+def _reject_windows_reparse_components(path: Path) -> None:
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_file_attributes = kernel32.GetFileAttributesW
+    get_file_attributes.argtypes = (wintypes.LPCWSTR,)
+    get_file_attributes.restype = wintypes.DWORD
+    absolute = Path(os.path.abspath(str(path)))
+    current = Path(absolute.anchor)
+    for component in absolute.parts[1:-1]:
+        if component in {"", ".", ".."}:
+            continue
+        current = current / component
+        attributes = get_file_attributes(str(current))
+        if attributes == 0xFFFFFFFF:
+            raise HandoffError(
+                f"cannot inspect Windows path component: {ctypes.WinError(ctypes.get_last_error())}"
+            )
+        if attributes & 0x00000400:
+            raise HandoffError("Windows path must not contain a reparse point")
+
+
+def _open_windows_regular_file_descriptor(path: Path, description: str) -> int:
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    _reject_windows_reparse_components(path)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    create_file.restype = wintypes.HANDLE
+    get_file_info = kernel32.GetFileInformationByHandle
+    get_file_info.argtypes = (wintypes.HANDLE, wintypes.LPVOID)
+    get_file_info.restype = wintypes.BOOL
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = (wintypes.HANDLE,)
+    close_handle.restype = wintypes.BOOL
+
+    class ByHandleFileInformation(ctypes.Structure):
+        _fields_ = [
+            ("file_attributes", wintypes.DWORD),
+            ("creation_time", wintypes.FILETIME),
+            ("last_access_time", wintypes.FILETIME),
+            ("last_write_time", wintypes.FILETIME),
+            ("volume_serial_number", wintypes.DWORD),
+            ("file_size_high", wintypes.DWORD),
+            ("file_size_low", wintypes.DWORD),
+            ("number_of_links", wintypes.DWORD),
+            ("file_index_high", wintypes.DWORD),
+            ("file_index_low", wintypes.DWORD),
+        ]
+
+    handle = create_file(
+        str(path),
+        0x80000000,
+        0x00000007,
+        None,
+        3,
+        0x00200000 | 0x08000000,
+        None,
+    )
+    invalid_handle = ctypes.c_void_p(-1).value
+    if handle is None or handle == invalid_handle:
+        raise HandoffError(
+            f"cannot open {description}: {ctypes.WinError(ctypes.get_last_error())}"
+        )
+    try:
+        info = ByHandleFileInformation()
+        if not get_file_info(handle, ctypes.byref(info)):
+            raise HandoffError(
+                f"cannot inspect {description}: {ctypes.WinError(ctypes.get_last_error())}"
+            )
+        if info.file_attributes & 0x00000400:
+            raise HandoffError(
+                f"{description} must not be a symbolic link or Windows reparse point"
+            )
+        descriptor = msvcrt.open_osfhandle(
+            int(handle),
+            os.O_RDONLY | getattr(os, "O_BINARY", 0),
+        )
+        if descriptor == -1:
+            raise HandoffError(f"could not convert the Windows handle for {description}")
+        handle = None
+        return descriptor
+    finally:
+        if handle is not None:
+            if not close_handle(handle):
+                raise HandoffError(
+                    f"could not close the Windows handle for {description}: "
+                    f"{ctypes.WinError(ctypes.get_last_error())}"
+                )
+
+
+def _open_regular_file_descriptor(path: Path, description: str) -> int:
+    if os.name == "nt":
+        descriptor = _open_windows_regular_file_descriptor(path, description)
+    else:
+        if (
+            not hasattr(os, "O_NOFOLLOW")
+            or not hasattr(os, "O_DIRECTORY")
+            or os.open not in os.supports_dir_fd
+        ):
+            raise HandoffError("safe no-follow file opening is unavailable")
+        directory_descriptor, filename = _open_regular_file_directory(path)
+        flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+        flags |= getattr(os, "O_NONBLOCK", 0)
+        try:
+            descriptor = os.open(filename, flags, dir_fd=directory_descriptor)
+        except OSError as error:
+            if error.errno == errno.ELOOP:
+                raise HandoffError(f"{description} must not be a symbolic link") from error
+            raise HandoffError(f"cannot open {description}") from error
+        finally:
+            os.close(directory_descriptor)
 
     try:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
             raise HandoffError(f"{description} must be a regular file")
+        return descriptor
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+def _open_relative_regular_file_descriptor(
+    root_descriptor: int, filename: str, description: str
+) -> int:
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
+        raise HandoffError("descriptor-relative manifest verification is unavailable")
+    posix = PurePosixPath(filename)
+    parent_parts = posix.parts[:-1]
+    directory_descriptor = os.dup(root_descriptor)
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+    flags |= getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        for component in parent_parts:
+            next_descriptor = os.open(
+                component,
+                flags,
+                dir_fd=directory_descriptor,
+            )
+            try:
+                os.close(directory_descriptor)
+            except OSError:
+                os.close(next_descriptor)
+                raise
+            directory_descriptor = next_descriptor
+        final_flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+        final_flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        try:
+            descriptor = os.open(
+                posix.name,
+                final_flags,
+                dir_fd=directory_descriptor,
+            )
+        except OSError as error:
+            if error.errno == errno.ELOOP:
+                raise HandoffError(
+                    f"{description} must not be a symbolic link"
+                ) from error
+            raise HandoffError(f"cannot open {description}") from error
+        try:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                raise HandoffError(f"{description} must be a regular file")
+            return descriptor
+        except BaseException:
+            os.close(descriptor)
+            raise
+    finally:
+        os.close(directory_descriptor)
+
+
+def _open_regular_file_directory(path: Path) -> tuple[int, str]:
+    if not path.name or path.name in {".", ".."}:
+        raise HandoffError("path must name a file")
+    if path.is_absolute():
+        directory_descriptor = _open_directory_descriptor(path.parent)
+        return directory_descriptor, path.name
+    parent = path.parent
+    if str(parent) in ("", "."):
+        directory_descriptor = _open_directory_descriptor(Path("."))
+    else:
+        directory_descriptor = _open_directory_descriptor(parent)
+    return directory_descriptor, path.name
+
+
+def _open_regular_file(path: Path, description: str) -> BinaryIO:
+    descriptor = _open_regular_file_descriptor(path, description)
+    try:
         return os.fdopen(descriptor, "rb")
     except BaseException:
         os.close(descriptor)
@@ -316,11 +537,29 @@ def inspect_archive(path: Path, limits: Optional[ArchiveLimits] = None) -> dict:
                     if limits.max_members is not None
                     else DEFAULT_MAX_ARCHIVE_MEMBERS
                 )
+                metadata_size = 0
                 with archive_context as archive:
                     for info in archive:
                         if len(members) >= max_members:
                             raise HandoffError(
                                 f"archive member count exceeds limit {max_members}"
+                            )
+                        metadata_size += 512
+                        try:
+                            name_bytes = len(info.name.encode("utf-8"))
+                        except UnicodeEncodeError:
+                            name_bytes = len(info.name) * 4
+                        metadata_size += name_bytes
+                        for key, value in info.pax_headers.items():
+                            metadata_size += len(str(key).encode("utf-8", "replace"))
+                            metadata_size += len(str(value).encode("utf-8", "replace"))
+                        if (
+                            limits.max_metadata_bytes is not None
+                            and metadata_size > limits.max_metadata_bytes
+                        ):
+                            raise HandoffError(
+                                f"archive metadata size {metadata_size} exceeds limit "
+                                f"{limits.max_metadata_bytes}"
                             )
                         if info.issym():
                             raise HandoffError(f"symbolic link archive member: {info.name}")
@@ -499,9 +738,21 @@ def verify_manifest(manifest: dict, artifact_root: Path) -> dict:
     validate_manifest(manifest)
     results = []
     duplicates: dict[str, str] = {}
-    root = artifact_root.resolve(strict=True)
-    if not root.is_dir():
-        raise HandoffError("artifact_root must be a directory")
+    root_descriptor = None
+    if os.name == "posix":
+        root_descriptor = _open_directory_descriptor(artifact_root)
+        try:
+            if not stat.S_ISDIR(os.fstat(root_descriptor).st_mode):
+                raise HandoffError("artifact_root must be a directory")
+        except BaseException:
+            os.close(root_descriptor)
+            raise
+        root = Path(os.path.abspath(artifact_root))
+    else:
+        _reject_windows_reparse_components(artifact_root)
+        root = artifact_root.resolve(strict=True)
+        if not root.is_dir():
+            raise HandoffError("artifact_root must be a directory")
     for artifact in manifest["artifacts"]:
         digest = None
         size = None
@@ -513,19 +764,18 @@ def verify_manifest(manifest: dict, artifact_root: Path) -> dict:
             status = "MISSING"
         else:
             try:
-                resolved = path.resolve(strict=True)
-                if resolved != path or not resolved.is_relative_to(root):
-                    raise HandoffError(
-                        f"artifact path escapes or is symlinked: {filename}"
+                if os.name == "posix" and root_descriptor is not None:
+                    descriptor = _open_relative_regular_file_descriptor(
+                        root_descriptor,
+                        filename,
+                        "manifest artifact",
                     )
-                descriptor = os.open(
-                    resolved,
-                    os.O_RDONLY
-                    | getattr(os, "O_CLOEXEC", 0)
-                    | getattr(os, "O_NOFOLLOW", 0),
-                )
-            except (FileNotFoundError, OSError) as error:
-                if isinstance(error, FileNotFoundError):
+                else:
+                    descriptor = _open_regular_file_descriptor(
+                        path, "manifest artifact"
+                    )
+            except HandoffError as error:
+                if isinstance(error.__cause__, FileNotFoundError):
                     status = "MISSING"
                     digest = None
                     size = None
@@ -536,23 +786,32 @@ def verify_manifest(manifest: dict, artifact_root: Path) -> dict:
                         "file_size_bytes": None,
                     })
                     continue
+                if root_descriptor is not None:
+                    os.close(root_descriptor)
+                    root_descriptor = None
                 raise HandoffError(f"cannot open manifest artifact: {filename}") from error
             try:
-                metadata = os.fstat(descriptor)
-                if not stat.S_ISREG(metadata.st_mode):
-                    raise HandoffError(
-                        f"manifest artifact must be a regular file: {filename}"
-                    )
-                if metadata.st_nlink != 1:
-                    raise HandoffError(
-                        f"manifest artifact must have exactly one hard link: {filename}"
-                    )
-                size = metadata.st_size
-                digest_obj = hashlib.sha256()
-                with os.fdopen(descriptor, "rb", closefd=False) as source:
-                    for chunk in iter(lambda: source.read(1024 * 1024), b""):
-                        digest_obj.update(chunk)
-                digest = digest_obj.hexdigest()
+                try:
+                    metadata = os.fstat(descriptor)
+                    if not stat.S_ISREG(metadata.st_mode):
+                        raise HandoffError(
+                            f"manifest artifact must be a regular file: {filename}"
+                        )
+                    if metadata.st_nlink != 1:
+                        raise HandoffError(
+                            f"manifest artifact must have exactly one hard link: {filename}"
+                        )
+                    size = metadata.st_size
+                    digest_obj = hashlib.sha256()
+                    with os.fdopen(descriptor, "rb", closefd=False) as source:
+                        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                            digest_obj.update(chunk)
+                    digest = digest_obj.hexdigest()
+                except BaseException:
+                    if root_descriptor is not None:
+                        os.close(root_descriptor)
+                        root_descriptor = None
+                    raise
             finally:
                 os.close(descriptor)
             size_match = artifact["file_size_bytes"] is None or size == artifact["file_size_bytes"]
@@ -574,6 +833,9 @@ def verify_manifest(manifest: dict, artifact_root: Path) -> dict:
             "sha256": digest if "digest" in locals() else None,
             "file_size_bytes": size if "size" in locals() else None,
         })
+    if root_descriptor is not None:
+        os.close(root_descriptor)
+        root_descriptor = None
     return {"schema_version": MANIFEST_VERSION, "results": results}
 
 

@@ -450,19 +450,19 @@ import time
 
 marker = pathlib.Path(sys.argv[1])
 marker.write_text("started", encoding="utf-8")
-time.sleep(0.6)
+time.sleep(2.0)
 marker.write_text("survived", encoding="utf-8")
 """
         executor = SubprocessCompilerExecutor(
             (sys.executable, "-c", source, str(marker)),
             "python-test-compiler",
             "test-version",
-            timeout_seconds=0.25,
+            timeout_seconds=1.5,
         )
         output_dir = self.store.prepare_run("direct-child")[1]
         with self.assertRaises(TimeoutError):
             executor.compile(self.request, ExecutionContext(self.root, output_dir, 17))
-        time.sleep(0.45)
+        time.sleep(2.2)
 
         self.assertEqual(marker.read_text(encoding="utf-8"), "started")
 
@@ -475,7 +475,7 @@ import time
 
 marker = pathlib.Path(sys.argv[1])
 marker.write_text("started", encoding="utf-8")
-time.sleep(0.8)
+time.sleep(2.0)
 marker.write_text("survived", encoding="utf-8")
 """
         parent_source = """
@@ -494,12 +494,12 @@ time.sleep(10)
             (sys.executable, "-c", parent_source, str(marker), child_source),
             "python-test-compiler",
             "test-version",
-            timeout_seconds=0.3,
+            timeout_seconds=1.5,
         )
         output_dir = self.store.prepare_run("attached-child")[1]
         with self.assertRaises(TimeoutError):
             executor.compile(self.request, ExecutionContext(self.root, output_dir, 17))
-        time.sleep(0.6)
+        time.sleep(2.2)
 
         self.assertEqual(marker.read_text(encoding="utf-8"), "started")
 

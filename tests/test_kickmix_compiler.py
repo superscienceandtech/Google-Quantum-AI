@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from tools.kickmix_compiler import (
@@ -16,6 +17,9 @@ from tools.kickmix_compiler import (
     KmxSyntaxError,
     Wire,
     WireKind,
+    _open_windows_kmx_path,
+    _read_kmx_path,
+    _write_exclusive,
     compile_kmx,
     main,
     parse_kmx,
@@ -357,7 +361,7 @@ class KickmixCompilerTests(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
                 status = main([str(source), str(output)])
-            self.assertEqual(status, 0)
+            self.assertEqual(status, 0, stderr.getvalue())
             self.assertEqual(stderr.getvalue(), "")
             self.assertEqual(output.read_text(encoding="ascii"), "")
             self.assertEqual(json.loads(stdout.getvalue())["canceled_pairs"], 1)
@@ -365,7 +369,7 @@ class KickmixCompilerTests(unittest.TestCase):
             output.write_text("preserve", encoding="ascii")
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
                 status = main([str(source), str(output)])
-            self.assertEqual(status, 3)
+            self.assertEqual(status, 3, stderr.getvalue())
             self.assertEqual(output.read_text(encoding="ascii"), "preserve")
 
     def test_module_cli_compiles_with_the_canonical_circuit_type(self):
@@ -385,9 +389,15 @@ class KickmixCompilerTests(unittest.TestCase):
                 ],
                 cwd=Path(__file__).resolve().parents[1],
                 capture_output=True,
-                check=True,
                 env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
                 text=True,
+                timeout=10,
+                check=False,
+            )
+            self.assertEqual(
+                completed.returncode,
+                0,
+                f"stdout={completed.stdout!r} stderr={completed.stderr!r}",
             )
             record = json.loads(completed.stdout)
             self.assertEqual(output.read_text(encoding="utf-8"), source_text)
@@ -408,6 +418,394 @@ class KickmixCompilerTests(unittest.TestCase):
             self.assertEqual(status, 2)
             self.assertFalse(output.exists())
 
+    @unittest.skipUnless(
+        os.name == "posix"
+        and hasattr(os, "O_NOFOLLOW")
+        and os.open in os.supports_dir_fd
+        and os.symlink in os.supports_dir_fd,
+        "descriptor-relative no-follow opens are required",
+    )
+    def test_input_open_does_not_follow_symlink_substituted_at_open(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "input.kmx"
+            outside = root / "outside.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+            outside.write_text("Z q0\n", encoding="ascii")
+            real_open = os.open
+            dir_fd_functions = os.supports_dir_fd
+            replaced = False
+
+            def replace_before_open(path, flags, *args, **kwargs):
+                nonlocal replaced
+                if path == source.name and kwargs.get("dir_fd") is not None:
+                    replaced = True
+                    os.unlink(path, dir_fd=kwargs["dir_fd"])
+                    os.symlink(outside, path, dir_fd=kwargs["dir_fd"])
+                return real_open(path, flags, *args, **kwargs)
+
+            with patch(
+                "tools.kickmix_compiler.os.open",
+                side_effect=replace_before_open,
+            ) as patched_open:
+                with patch(
+                    "tools.kickmix_compiler.os.supports_dir_fd",
+                    dir_fd_functions | {patched_open},
+                ):
+                    with self.assertRaises(OSError):
+                        _read_kmx_path(source)
+
+            self.assertTrue(replaced)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX symlink behavior required")
+    def test_input_rejects_symlinked_parent_directory(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            real_directory = root / "real"
+            real_directory.mkdir()
+            source = real_directory / "input.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+            alias = root / "alias"
+            alias.symlink_to(real_directory, target_is_directory=True)
+
+            with self.assertRaises(OSError):
+                _read_kmx_path(alias / source.name)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX capability fallback required")
+    def test_input_fails_closed_without_descriptor_relative_open(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            source = Path(temporary_directory) / "input.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+
+            with patch("tools.kickmix_compiler.os.supports_dir_fd", frozenset()):
+                with self.assertRaisesRegex(
+                    OSError,
+                    "descriptor-relative no-follow path traversal is unavailable",
+                ):
+                    _read_kmx_path(source)
+
+    def test_windows_parent_inspection_fails_closed_on_attribute_error(self):
+        import ctypes
+        from tools.kickmix_compiler import _reject_windows_reparse_components
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "input.kmx"
+            get_attributes = unittest.mock.Mock(return_value=0xFFFFFFFF)
+            fake_kernel32 = unittest.mock.Mock()
+            fake_kernel32.GetFileAttributesW = get_attributes
+            win_error = unittest.mock.Mock(side_effect=lambda code: OSError(code, "access denied"))
+
+            fake_os = SimpleNamespace(name="nt", path=os.path)
+            with patch("tools.kickmix_compiler.os", fake_os):
+                with patch.object(
+                    ctypes,
+                    "WinDLL",
+                    return_value=fake_kernel32,
+                    create=True,
+                ) as load_library:
+                    with patch.object(
+                        ctypes,
+                        "get_last_error",
+                        return_value=5,
+                        create=True,
+                    ):
+                        with patch.object(
+                            ctypes,
+                            "WinError",
+                            win_error,
+                            create=True,
+                        ):
+                            with self.assertRaises(OSError) as raised:
+                                _reject_windows_reparse_components(path)
+
+            self.assertEqual(raised.exception.errno, 5)
+            self.assertEqual(win_error.call_args.args, (5,))
+            load_library.assert_called_once_with("kernel32", use_last_error=True)
+
+    def test_windows_handle_conversion_failure_closes_native_handle(self):
+        import ctypes
+
+        native_handle = 123
+        kernel32 = SimpleNamespace(
+            CreateFileW=unittest.mock.Mock(return_value=native_handle),
+            CloseHandle=unittest.mock.Mock(return_value=1),
+        )
+
+        def get_file_information(_handle, information):
+            information._obj.file_attributes = 0
+            return 1
+
+        kernel32.GetFileInformationByHandle = unittest.mock.Mock(
+            side_effect=get_file_information
+        )
+        msvcrt = SimpleNamespace(
+            open_osfhandle=unittest.mock.Mock(
+                side_effect=OSError("injected handle conversion failure")
+            )
+        )
+
+        with patch.dict(sys.modules, {"msvcrt": msvcrt}):
+            with patch("tools.kickmix_compiler._reject_windows_reparse_components"):
+                with patch.object(
+                    ctypes,
+                    "WinDLL",
+                    return_value=kernel32,
+                    create=True,
+                ):
+                    with self.assertRaisesRegex(
+                        OSError,
+                        "injected handle conversion failure",
+                    ):
+                        _open_windows_kmx_path(Path("input.kmx"))
+
+        kernel32.CloseHandle.assert_called_once_with(native_handle)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative opens required")
+    def test_input_stays_in_opened_parent_if_parent_path_is_replaced(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            parent = root / "input-dir"
+            moved_parent = root / "moved-input-dir"
+            replacement = root / "replacement"
+            parent.mkdir()
+            replacement.mkdir()
+            source = parent / "input.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+            (replacement / source.name).write_text("Z q0\n", encoding="ascii")
+            real_open = os.open
+            replaced = False
+
+            def replace_parent_before_open(path, flags, *args, **kwargs):
+                nonlocal replaced
+                if path == source.name and kwargs.get("dir_fd") is not None:
+                    replaced = True
+                    os.rename(parent, moved_parent)
+                    os.symlink(replacement, parent, target_is_directory=True)
+                return real_open(path, flags, *args, **kwargs)
+
+            dir_fd_functions = os.supports_dir_fd
+            with patch(
+                "tools.kickmix_compiler.os.open",
+                side_effect=replace_parent_before_open,
+            ) as patched_open:
+                with patch(
+                    "tools.kickmix_compiler.os.supports_dir_fd",
+                    dir_fd_functions | {patched_open},
+                ):
+                    content = _read_kmx_path(source)
+
+            self.assertTrue(replaced)
+            self.assertEqual(content, "X q0\n")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative publication required")
+    def test_output_publication_stays_in_opened_directory_if_parent_is_replaced(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            parent = root / "output-dir"
+            moved_parent = root / "moved-output-dir"
+            replacement = root / "replacement"
+            parent.mkdir()
+            replacement.mkdir()
+            output = parent / "output.kmx"
+            real_link = os.link
+            replaced = False
+
+            def replace_parent_before_link(source, destination, *args, **kwargs):
+                nonlocal replaced
+                if kwargs.get("src_dir_fd") is not None and not replaced:
+                    replaced = True
+                    os.rename(parent, moved_parent)
+                    os.symlink(replacement, parent, target_is_directory=True)
+                return real_link(source, destination, *args, **kwargs)
+
+            dir_fd_functions = os.supports_dir_fd
+            follow_symlink_functions = os.supports_follow_symlinks
+            with patch(
+                "tools.kickmix_compiler.os.link",
+                side_effect=replace_parent_before_link,
+            ) as patched_link:
+                with patch(
+                    "tools.kickmix_compiler.os.supports_dir_fd",
+                    dir_fd_functions | {patched_link},
+                ):
+                    with patch(
+                        "tools.kickmix_compiler.os.supports_follow_symlinks",
+                        follow_symlink_functions | {patched_link},
+                    ):
+                        _write_exclusive(output, b"X q0\n")
+
+            self.assertTrue(replaced)
+            self.assertEqual((moved_parent / output.name).read_bytes(), b"X q0\n")
+            self.assertFalse((replacement / output.name).exists())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX symlink behavior required")
+    def test_output_rejects_symlinked_parent_directory(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            real_directory = root / "real"
+            real_directory.mkdir()
+            alias = root / "alias"
+            alias.symlink_to(real_directory, target_is_directory=True)
+
+            with self.assertRaises(OSError):
+                _write_exclusive(alias / "output.kmx", b"X q0\n")
+
+            self.assertFalse((real_directory / "output.kmx").exists())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor cleanup required")
+    def test_output_directory_descriptor_closes_when_temporary_cleanup_fails(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output = Path(temporary_directory) / "output.kmx"
+            real_open = os.open
+            real_close = os.close
+            supported_dir_fd = os.supports_dir_fd
+            supported_follow_symlinks = os.supports_follow_symlinks
+            directory_descriptors = []
+            active_directory_descriptors = set()
+
+            def record_open(path, flags, *args, **kwargs):
+                descriptor = real_open(path, flags, *args, **kwargs)
+                if flags & os.O_DIRECTORY:
+                    directory_descriptors.append(descriptor)
+                    active_directory_descriptors.add(descriptor)
+                return descriptor
+
+            def record_close(descriptor):
+                active_directory_descriptors.discard(descriptor)
+                return real_close(descriptor)
+
+            with patch("tools.kickmix_compiler.os.open", side_effect=record_open) as patched_open:
+                with patch("tools.kickmix_compiler.os.close", side_effect=record_close):
+                    with patch(
+                        "tools.kickmix_compiler.os.link",
+                        side_effect=OSError("injected publication failure"),
+                    ) as patched_link:
+                        with patch(
+                            "tools.kickmix_compiler.os.unlink",
+                            side_effect=OSError("injected temporary cleanup failure"),
+                        ) as patched_unlink:
+                            with patch(
+                                "tools.kickmix_compiler.os.supports_dir_fd",
+                                supported_dir_fd
+                                | {patched_open, patched_link, patched_unlink},
+                            ):
+                                with patch(
+                                    "tools.kickmix_compiler.os.supports_follow_symlinks",
+                                    supported_follow_symlinks | {patched_link},
+                                ):
+                                    with self.assertRaisesRegex(
+                                        OSError,
+                                        "injected temporary cleanup failure",
+                                    ):
+                                        _write_exclusive(output, b"X q0\n")
+
+            self.assertTrue(directory_descriptors)
+            final_directory_descriptor = directory_descriptors[-1]
+            self.assertNotIn(final_directory_descriptor, active_directory_descriptors)
+            for descriptor in tuple(active_directory_descriptors):
+                real_close(descriptor)
+
+    @unittest.skipUnless(os.name == "nt", "Windows reparse-point behavior required")
+    def test_cli_rejects_windows_reparse_point_input(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "input.kmx"
+            link = root / "link.kmx"
+            output = root / "output.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+            try:
+                link.symlink_to(source)
+            except OSError as error:
+                self.skipTest(f"Windows symlink creation unavailable: {error}")
+
+            with contextlib.redirect_stderr(io.StringIO()):
+                status = main([str(link), str(output)])
+
+            self.assertEqual(status, 2)
+            self.assertFalse(output.exists())
+
+    @unittest.skipUnless(os.name == "nt", "Windows reparse-point behavior required")
+    def test_cli_rejects_windows_reparse_point_parent_directory(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            real_directory = root / "real"
+            real_directory.mkdir()
+            source = real_directory / "input.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+            alias = root / "alias"
+            try:
+                alias.symlink_to(real_directory, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f"Windows directory symlink unavailable: {error}")
+            output = root / "output.kmx"
+
+            with contextlib.redirect_stderr(io.StringIO()):
+                status = main([str(alias / source.name), str(output)])
+
+            self.assertEqual(status, 2)
+            self.assertFalse(output.exists())
+
+    @unittest.skipUnless(os.name == "nt", "Windows junction behavior required")
+    def test_cli_rejects_windows_junction_output_parent(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "input.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+            real_directory = root / "real"
+            real_directory.mkdir()
+            junction = root / "junction"
+            created = subprocess.run(
+                [
+                    "cmd.exe",
+                    "/c",
+                    "mklink",
+                    "/J",
+                    str(junction),
+                    str(real_directory),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            if created.returncode != 0:
+                self.skipTest(
+                    f"Windows directory junction unavailable: {created.stderr.strip()}"
+                )
+
+            output = junction / "output.kmx"
+            stderr = io.StringIO()
+            try:
+                with contextlib.redirect_stderr(stderr):
+                    status = main([str(source), str(output)])
+            finally:
+                junction.rmdir()
+
+            self.assertEqual(status, 3, stderr.getvalue())
+            self.assertFalse((real_directory / "output.kmx").exists())
+
+    @unittest.skipUnless(os.name == "nt", "Windows reparse-point behavior required")
+    def test_cli_rejects_windows_reparse_point_output_parent(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "input.kmx"
+            source.write_text("X q0\n", encoding="ascii")
+            real_directory = root / "real"
+            real_directory.mkdir()
+            alias = root / "alias"
+            try:
+                alias.symlink_to(real_directory, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f"Windows directory symlink unavailable: {error}")
+
+            with contextlib.redirect_stderr(io.StringIO()):
+                status = main([str(source), str(alias / "output.kmx")])
+
+            self.assertEqual(status, 3)
+            self.assertFalse((real_directory / "output.kmx").exists())
+
+    @unittest.skipUnless(os.name == "posix" and hasattr(os, "O_DIRECTORY"),
+                         "directory fsync is POSIX-only")
     def test_cli_reports_output_that_was_published_before_directory_sync_failure(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
@@ -429,9 +827,10 @@ class KickmixCompilerTests(unittest.TestCase):
                 with contextlib.redirect_stderr(stderr):
                     status = main([str(source), str(output)])
 
-            self.assertEqual(status, 3)
+            self.assertEqual(status, 3, stderr.getvalue())
             self.assertIn("output may already be published", stderr.getvalue())
             self.assertEqual(output.read_text(encoding="ascii"), "X q0\n")
+            self.assertEqual(set(root.iterdir()), {source, output})
 
 
 if __name__ == "__main__":

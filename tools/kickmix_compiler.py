@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import os
 import re
+import secrets
 import stat
 import sys
 import tempfile
@@ -590,11 +592,169 @@ def compile_kmx(text: str, *, optimize: bool = True) -> CompilationOutcome:
     )
 
 
+def _open_parent_directory(path: Path) -> tuple[int, str]:
+    if not path.name or path.name in {".", ".."}:
+        raise ValueError("path must name a file")
+    if (
+        os.name != "posix"
+        or not hasattr(os, "O_NOFOLLOW")
+        or not hasattr(os, "O_DIRECTORY")
+        or os.open not in os.supports_dir_fd
+    ):
+        raise OSError("descriptor-relative no-follow path traversal is unavailable")
+
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    directory_flags |= getattr(os, "O_CLOEXEC", 0)
+    if path.is_absolute():
+        directory_descriptor = os.open(path.anchor, directory_flags)
+        components = path.parts[1:-1]
+    else:
+        directory_descriptor = os.open(".", directory_flags)
+        components = path.parts[:-1]
+
+    try:
+        for component in components:
+            if component in {"", "."}:
+                continue
+            next_descriptor = os.open(
+                component,
+                directory_flags,
+                dir_fd=directory_descriptor,
+            )
+            try:
+                os.close(directory_descriptor)
+            except OSError:
+                os.close(next_descriptor)
+                raise
+            directory_descriptor = next_descriptor
+        return directory_descriptor, path.name
+    except BaseException:
+        os.close(directory_descriptor)
+        raise
+
+
+def _reject_windows_reparse_components(path: Path) -> None:
+    if os.name != "nt":
+        return
+
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_file_attributes = kernel32.GetFileAttributesW
+    get_file_attributes.argtypes = (wintypes.LPCWSTR,)
+    get_file_attributes.restype = wintypes.DWORD
+    absolute = Path(os.path.abspath(str(path)))
+    current = Path(absolute.anchor)
+    for component in absolute.parts[1:-1]:
+        if component in {"", ".", ".."}:
+            continue
+        current = current / component
+        attributes = get_file_attributes(str(current))
+        if attributes == 0xFFFFFFFF:
+            raise ctypes.WinError(ctypes.get_last_error())
+        if attributes & 0x00000400:
+            raise ValueError("input/output parent must not contain a Windows reparse point")
+
+
+def _open_windows_kmx_path(path: Path) -> int:
+    import msvcrt
+
+    from ctypes import wintypes
+
+    _reject_windows_reparse_components(path)
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    create_file.restype = wintypes.HANDLE
+    get_file_info = kernel32.GetFileInformationByHandle
+    get_file_info.argtypes = (
+        wintypes.HANDLE,
+        wintypes.LPVOID,
+    )
+    get_file_info.restype = wintypes.BOOL
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = (wintypes.HANDLE,)
+    close_handle.restype = wintypes.BOOL
+
+    class ByHandleFileInformation(ctypes.Structure):
+        _fields_ = [
+            ("file_attributes", wintypes.DWORD),
+            ("creation_time", wintypes.FILETIME),
+            ("last_access_time", wintypes.FILETIME),
+            ("last_write_time", wintypes.FILETIME),
+            ("volume_serial_number", wintypes.DWORD),
+            ("file_size_high", wintypes.DWORD),
+            ("file_size_low", wintypes.DWORD),
+            ("number_of_links", wintypes.DWORD),
+            ("file_index_high", wintypes.DWORD),
+            ("file_index_low", wintypes.DWORD),
+        ]
+
+    handle = create_file(
+        str(path),
+        0x80000000,
+        0x00000001 | 0x00000002 | 0x00000004,
+        None,
+        3,
+        0x00200000 | 0x08000000,
+        None,
+    )
+    invalid_handle = ctypes.c_void_p(-1).value
+    if handle is None or handle == invalid_handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        info = ByHandleFileInformation()
+        if not get_file_info(handle, ctypes.byref(info)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if info.file_attributes & 0x00000400:
+            raise ValueError("input must not be a Windows reparse point")
+        descriptor = msvcrt.open_osfhandle(
+            int(handle),
+            os.O_RDONLY | getattr(os, "O_BINARY", 0),
+        )
+        if descriptor == -1:
+            raise OSError("could not convert the Windows input handle")
+        handle = None
+        return descriptor
+    finally:
+        if handle is not None:
+            if not close_handle(handle):
+                raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _open_kmx_path(path: Path) -> int:
+    if os.name == "nt":
+        return _open_windows_kmx_path(path)
+
+    directory_descriptor, filename = _open_parent_directory(path)
+    descriptor: Optional[int] = None
+    try:
+        flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0)
+        flags |= getattr(os, "O_CLOEXEC", 0)
+        descriptor = os.open(filename, flags, dir_fd=directory_descriptor)
+    finally:
+        try:
+            os.close(directory_descriptor)
+        except OSError:
+            if descriptor is not None:
+                os.close(descriptor)
+            raise
+    if descriptor is None:
+        raise OSError("input descriptor was not opened")
+    return descriptor
+
+
 def _read_kmx_path(path: Path) -> str:
-    if not hasattr(os, "O_NOFOLLOW"):
-        raise OSError("safe no-follow input opening is unavailable on this platform")
-    flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0)
-    descriptor = os.open(path, flags)
+    descriptor = _open_kmx_path(path)
     try:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
@@ -637,31 +797,57 @@ def _read_kmx_path(path: Path) -> str:
         os.close(descriptor)
 
 
-def _write_exclusive(path: Path, content: bytes) -> None:
-    if not path.name or path.name in {".", ".."}:
-        raise ValueError("output must name a file")
-    temporary_descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent or Path(".")
-    )
+def _write_exclusive_posix(path: Path, content: bytes) -> None:
+    if (
+        os.link not in os.supports_dir_fd
+        or os.unlink not in os.supports_dir_fd
+        or os.link not in os.supports_follow_symlinks
+    ):
+        raise OSError("descriptor-relative no-follow hard-link publication is unavailable")
+    directory_descriptor, output_name = _open_parent_directory(path)
+    temporary_descriptor: Optional[int] = None
+    temporary_name: Optional[str] = None
+    temporary_exists = False
     published = False
-    temporary_exists = True
     try:
+        for _ in range(100):
+            candidate = f".{output_name}.{secrets.token_hex(12)}.tmp"
+            try:
+                temporary_descriptor = os.open(
+                    candidate,
+                    os.O_WRONLY
+                    | os.O_CREAT
+                    | os.O_EXCL
+                    | os.O_NOFOLLOW
+                    | getattr(os, "O_CLOEXEC", 0),
+                    0o600,
+                    dir_fd=directory_descriptor,
+                )
+                temporary_name = candidate
+                temporary_exists = True
+                break
+            except FileExistsError:
+                continue
+        if temporary_descriptor is None or temporary_name is None:
+            raise FileExistsError("unable to allocate an exclusive output temporary")
+
         with os.fdopen(temporary_descriptor, "wb") as output:
+            temporary_descriptor = None
             output.write(content)
             output.flush()
             os.fsync(output.fileno())
-        os.link(temporary_name, path)
-        published = True
-        os.unlink(temporary_name)
-        temporary_exists = False
-        directory_descriptor = os.open(
-            path.parent or Path("."),
-            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0),
+
+        os.link(
+            temporary_name,
+            output_name,
+            src_dir_fd=directory_descriptor,
+            dst_dir_fd=directory_descriptor,
+            follow_symlinks=False,
         )
-        try:
-            os.fsync(directory_descriptor)
-        finally:
-            os.close(directory_descriptor)
+        published = True
+        os.unlink(temporary_name, dir_fd=directory_descriptor)
+        temporary_exists = False
+        os.fsync(directory_descriptor)
     except OSError as error:
         if published:
             raise _OutputPublicationUncertain(
@@ -669,6 +855,61 @@ def _write_exclusive(path: Path, content: bytes) -> None:
             ) from error
         raise
     finally:
+        cleanup_error: Optional[OSError] = None
+        if temporary_descriptor is not None:
+            try:
+                os.close(temporary_descriptor)
+            except OSError as error:
+                cleanup_error = error
+        if temporary_exists and temporary_name is not None:
+            try:
+                os.unlink(temporary_name, dir_fd=directory_descriptor)
+            except FileNotFoundError:
+                pass
+            except OSError as error:
+                if cleanup_error is None:
+                    cleanup_error = error
+        try:
+            os.close(directory_descriptor)
+        except OSError as error:
+            if cleanup_error is None:
+                cleanup_error = error
+        if cleanup_error is not None:
+            if published:
+                raise _OutputPublicationUncertain(
+                    "output may already be published; cleanup failed: "
+                    f"{cleanup_error}"
+                ) from cleanup_error
+            raise cleanup_error
+
+
+def _write_exclusive_windows(path: Path, content: bytes) -> None:
+    _reject_windows_reparse_components(path)
+    temporary_descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent or Path(".")
+    )
+    descriptor_open = True
+    published = False
+    temporary_exists = True
+    try:
+        with os.fdopen(temporary_descriptor, "wb") as output:
+            descriptor_open = False
+            output.write(content)
+            output.flush()
+            os.fsync(output.fileno())
+        os.link(temporary_name, path)
+        published = True
+        os.unlink(temporary_name)
+        temporary_exists = False
+    except OSError as error:
+        if published:
+            raise _OutputPublicationUncertain(
+                f"output may already be published; verify it before retrying: {error}"
+            ) from error
+        raise
+    finally:
+        if descriptor_open:
+            os.close(temporary_descriptor)
         if temporary_exists:
             try:
                 os.unlink(temporary_name)
@@ -680,6 +921,17 @@ def _write_exclusive(path: Path, content: bytes) -> None:
                         f"output may already be published; temporary cleanup failed: {error}"
                     ) from error
                 raise
+
+
+def _write_exclusive(path: Path, content: bytes) -> None:
+    if not path.name or path.name in {".", ".."}:
+        raise ValueError("output must name a file")
+    if os.name == "posix":
+        _write_exclusive_posix(path, content)
+    elif os.name == "nt":
+        _write_exclusive_windows(path, content)
+    else:
+        raise OSError("exclusive output publication is unavailable on this platform")
 
 
 def main(argv: Optional[list[str]] = None) -> int:

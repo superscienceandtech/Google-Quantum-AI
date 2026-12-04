@@ -122,9 +122,49 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m tools.kickmix_compiler input.kmx output.kmx
 The CLI rejects symlink/non-regular inputs, refuses to overwrite an existing
 output, does not create missing parent directories, and prints one compact
 JSON record with source/output SHA-256, local compiler version, before/after
-instruction/resource counts, and the number of canceled pairs. Resource
-summaries are structural counts; they are not the verifier's cost or the
-official score. The output is KMX v2 text, not KMB.
+instruction/resource counts, and the number of canceled pairs. On POSIX, it
+walks each path component relative to an open directory descriptor with
+`O_NOFOLLOW` and `O_DIRECTORY`; symlinked parent components are rejected and
+the final input is opened with `O_NOFOLLOW`. If these APIs are unavailable,
+POSIX input and output operations fail closed. On Windows, the final input is opened
+with `CreateFileW` using `FILE_FLAG_OPEN_REPARSE_POINT` and rejected if its
+handle reports a reparse point. Windows resolves parent components through
+the ordinary path namespace, but static parent junction/reparse components are
+prechecked before input/output publication and rejected. Parent replacement
+between that precheck and open/link remains possible and is not claimed to be
+race-free. If Windows cannot inspect a parent component, the operation fails
+closed with the Win32 error rather than treating the component as safe.
+On POSIX, each directory descriptor anchors later component lookups, but no
+trusted root or prior directory identity is supplied: replacing a component
+with another ordinary directory before that component is opened can change
+which directory is resolved. Input metadata checks detect many concurrent
+content changes but are not an immutable snapshot against an adversarial
+writer.
+
+POSIX output publication creates a unique exclusive temporary file in the
+opened parent directory, fsyncs the file, publishes it with a no-follow
+hard-link operation that will not overwrite an existing destination, removes
+the temporary name, and fsyncs the directory. This provides exclusive
+no-overwrite publication on filesystems supporting the required operations;
+it does not promise identical crash behavior on every filesystem. If directory
+fsync fails after publication, the CLI reports that output may already be
+published and the destination can remain visible. A parent directory renamed
+after it was opened remains the publication directory, even if the original
+textual path then names a different directory.
+
+Windows also uses a same-directory temporary file and exclusive hard-link
+publication, but does not synchronize the directory entry. The file is
+fsynced before publication; equivalent directory-entry crash durability is
+not claimed. Parent-directory path replacement is not anchored on Windows.
+An actor with write access to the opened output directory can still race its
+entries; these mechanisms do not provide a filesystem sandbox. Resource
+summaries are structural counts; they are not the
+verifier's cost or the official score. The output is KMX v2 text, not KMB.
+
+On POSIX, temporary-file and parent-directory descriptors are closed even
+when cleanup operations fail; a cleanup error remains visible to the caller.
+If publication has already happened, cleanup or directory-sync errors are
+reported as publication uncertainty rather than success.
 
 The pinned C++ source and documentation were inspected at the immutable
 revision, but the upstream parser was not built or executed. `kickmix`,
@@ -141,6 +181,16 @@ quoted escapes, comments and line endings, invalid IDs/syntax, named register
 name uniqueness, sparse/unnamed registers, deterministic
 output/provenance, CLI output protection, and exhaustive small-state
 equivalence for a restricted reversible/phase subset, including condition
-stack snapshots. A subprocess test also exercises the `python -m` entry point
-so the runtime circuit type stays canonical. These tests are **VERIFIED
-LOCALLY** evidence only, not a general quantum-equivalence proof.
+stack snapshots. Filesystem regressions use real symlinks and deterministic
+replacement at the open/publication boundary; they cover descriptor anchoring
+and output state after directory-sync failure. A Windows reparse-point test is
+present. On Windows 11 with CPython 3.12.10, the combined KMX and artifact-
+handoff run passed 58 tests with nine platform-specific skips. On CPython
+3.14.7, the KMX suite passed 32 tests with nine platform-specific skips. The
+final-input and parent-symlink reparse checks, exclusive output test, and
+module CLI test ran successfully. These are local host runs, not the project's
+Windows CI matrix. POSIX descriptor-relative replacement tests and directory-
+sync failure behavior were run on WSL2, not Windows. A subprocess test also
+exercises the `python -m` entry point so the runtime circuit type stays
+canonical. These tests are **VERIFIED LOCALLY** evidence only, not a general
+quantum-equivalence proof or proof against every hostile directory writer.

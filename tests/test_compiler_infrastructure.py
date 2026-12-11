@@ -539,6 +539,48 @@ class NativeWindowsProcessBackendTests(unittest.TestCase):
             elapsed = time.monotonic() - started
         self.assertLess(elapsed, 10.0)
 
+    def test_windows_executor_bounds_blocking_stdout_and_stderr(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["SubprocessCompilerExecutor", "InvalidSubprocessResponse"],
+        )
+        cases = (
+            (
+                "windows-blocking-stdout-limit",
+                "import sys; sys.stdout.buffer.write(b'x' * 1025); sys.stdout.flush()",
+                "_MAX_SUBPROCESS_RESPONSE_BYTES",
+                1024,
+            ),
+            (
+                "windows-blocking-stderr-limit",
+                "import sys; sys.stderr.buffer.write(b'x' * 257); sys.stderr.flush()",
+                "_MAX_SUBPROCESS_STDERR_BYTES",
+                256,
+            ),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "outputs"
+            output.mkdir()
+            context = module.ExecutionContext(root, output, None)
+            for request_id, script, limit_name, limit in cases:
+                executor = module.SubprocessCompilerExecutor(
+                    (sys.executable, "-c", script),
+                    "windows-output-limit",
+                    "test-version",
+                    timeout_seconds=10,
+                    environment={},
+                )
+                with (
+                    patch.object(module.os, "set_blocking", None, create=True),
+                    patch.object(module, limit_name, limit),
+                ):
+                    with self.assertRaises(module.InvalidSubprocessResponse):
+                        executor.compile(
+                            module.CompilationRequest(request_id),
+                            context,
+                        )
+
 
 @unittest.skipUnless(DIR_FD_SUPPORTED, "descriptor-relative filesystem APIs are required")
 class CompilerInfrastructureTests(unittest.TestCase):

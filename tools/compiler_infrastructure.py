@@ -885,8 +885,16 @@ class SubprocessCompilerExecutor:
             raise OSError("compiler process pipes could not be created")
 
         try:
-            for pipe in (process.stdin, process.stdout, process.stderr):
-                os.set_blocking(pipe.fileno(), False)
+            set_blocking = getattr(os, "set_blocking", None)
+            if set_blocking is None:
+                if os.name != "nt":
+                    raise OSError(
+                        errno.ENOTSUP,
+                        "non-blocking subprocess pipe I/O is unavailable",
+                    )
+            else:
+                for pipe in (process.stdin, process.stdout, process.stderr):
+                    set_blocking(pipe.fileno(), False)
         except OSError as error:
             cleanup = self.isolation_backend.terminate(process)
             close_errors = []

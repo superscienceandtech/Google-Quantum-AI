@@ -145,7 +145,12 @@ environment, and varying flags, working directory, pipes, or handle
 inheritance did not resolve it. The Windows backend now adds only the parent's
 `SystemRoot` when the configured environment omits it, without inheriting the
 rest of the parent environment. Native Windows verification of this
-correction, including the minimal-`SystemRoot` case, remains pending.
+environment correction passed its focused native launch checks in run
+`48874459670`, but the complete Windows Python 3.10 job still failed: that
+runtime lacks `os.set_blocking`, and timeout tests raised `AttributeError`
+after child creation. The executor now falls back to blocking pipe workers
+when that API is absent; the corresponding timeout/cleanup verification is
+pending.
 Assignment or termination failures are diagnosed and do not become successful
 fallback cleanup. The implementation does not provide CPU, memory, filesystem,
 or network isolation, and Windows does not provide the POSIX

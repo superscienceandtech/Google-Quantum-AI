@@ -136,7 +136,11 @@ only after successful assignment, sends a CTRL_BREAK_EVENT grace signal,
 terminates the job if needed, closes the job handle, and reaps the direct child.
 Native Windows 3.12 testing has validated suspended assignment, normal
 completion, repeated execution, direct launch/cleanup, attached descendants,
-and descendants spawned immediately by the child.
+and descendants spawned immediately by the child. The launch flags omit
+`CREATE_BREAKAWAY_FROM_JOB`. Windows CI run `47416057929` reported
+`[WinError 87]` while that flag was present; removing it was a corrective
+change, but the historical result alone does not prove it caused the failure.
+Native Windows Python 3.10 verification remains pending.
 Assignment or termination failures are diagnosed and do not become successful
 fallback cleanup. The implementation does not provide CPU, memory, filesystem,
 or network isolation, and Windows does not provide the POSIX

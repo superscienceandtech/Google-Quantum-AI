@@ -123,6 +123,73 @@ class TestDoubleVerifier:
 
 @unittest.skipUnless(os.name == "nt", "native Windows process job required")
 class NativeWindowsProcessBackendTests(unittest.TestCase):
+    def test_windows_creation_flags_use_suspended_without_breakaway(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["WindowsProcessJobBackend"],
+        )
+        backend = module.WindowsProcessJobBackend()
+        real_popen = subprocess.Popen
+        observed = {}
+        process = None
+        stdout = stderr = b""
+        diagnostics = ()
+
+        def inspect_popen(*args, **kwargs):
+            observed["creationflags"] = kwargs.get("creationflags", 0)
+            observed["env"] = kwargs.get("env")
+            observed["cwd"] = kwargs.get("cwd")
+            return real_popen(*args, **kwargs)
+
+        try:
+            with patch(
+                "tools.compiler_infrastructure.subprocess.Popen",
+                side_effect=inspect_popen,
+            ):
+                process = backend.launch(
+                    [sys.executable, "-c", "print('ok')"],
+                    cwd=Path.cwd(),
+                    environment={},
+                )
+            stdout, stderr = process.communicate(timeout=5)
+        finally:
+            if process is not None:
+                try:
+                    diagnostics = backend.terminate(process)
+                finally:
+                    try:
+                        if process.poll() is None:
+                            try:
+                                process.kill()
+                            except OSError:
+                                if process.poll() is None:
+                                    raise
+                    finally:
+                        try:
+                            process.wait(timeout=5)
+                        finally:
+                            for pipe in (process.stdin, process.stdout, process.stderr):
+                                if pipe is not None:
+                                    pipe.close()
+
+        creationflags = observed["creationflags"]
+        self.assertTrue(
+            creationflags & getattr(subprocess, "CREATE_SUSPENDED", 0x00000004)
+        )
+        self.assertFalse(
+            creationflags & getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0),
+            "private Job Object launch must not request breakaway creation",
+        )
+        self.assertEqual(observed["env"], {})
+        self.assertIsInstance(observed["cwd"], str)
+        self.assertEqual(process.returncode, 0)
+        self.assertEqual(stdout, b"ok\n")
+        self.assertEqual(stderr, b"")
+        self.assertTrue(
+            any("job" in item.lower() or "reaped" in item.lower()
+                for item in diagnostics)
+        )
+
     def test_windows_job_backend_normal_completion_closes_job_handle(self):
         module = __import__(
             "tools.compiler_infrastructure",

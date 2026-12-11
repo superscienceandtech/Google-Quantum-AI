@@ -85,8 +85,12 @@ attached descendants, and descendants spawned immediately by the child.
 It does not sandbox the process or
 prove resource isolation. The selected backend name, version, and declared containment
 scope are recorded in the manifest, but the infrastructure cannot independently
-prove that a custom backend enforces its declaration. Pipe readers and the
-request writer use nonblocking I/O and bounded shutdown waits. Exceeding
+prove that a custom backend enforces its declaration. The process is not
+created with `CREATE_BREAKAWAY_FROM_JOB`. Windows CI run `47416057929`
+reported `WinError 87` while that flag was present, but this observation does
+not establish the flag as the cause; native Windows Python 3.10 verification
+remains pending. Pipe readers and the request writer use nonblocking I/O and
+bounded shutdown waits. Exceeding
 either capture limit terminates the managed process group, bounding captured
 output and limiting overrun to bytes already buffered by the pipe/read chunk.
 This is not a CPU, memory, or disk quota.
@@ -282,6 +286,7 @@ penetration testing.
 | CINF-10 / MEDIUM | A verifier reading the live artifact descriptor could observe concurrent content changes that were restored before the post-use digest check. | `open_verified` now copies and hashes into a private temporary snapshot before handoff; the consumer cannot observe subsequent source-file changes. Covered by `test_open_verified_snapshot_is_stable_if_source_changes_and_is_restored`. |
 | CINF-11 / MEDIUM | Snapshot creation duplicates every verified artifact into temporary storage, with no per-artifact or aggregate size quota. A large artifact set can exhaust that filesystem and block verification. | The infrastructure reports temporary-file write failures and does not fall back to live streams. A safe quota requires an approved artifact-size/resource policy; no unverified limit was introduced. |
 | CINF-12 / MEDIUM | Artifact hashing and manifest verification resolved paths before reopening, and artifact TAR/PAX metadata lacked the same explicit metadata bound used for ZIP central directories. | POSIX artifact and manifest opens now walk components relative to no-follow directory descriptors; Windows artifact opens use reparse-point-aware handles. TAR/PAX metadata estimates are bounded by `max_metadata_bytes`. Regressions cover deterministic parent replacement and TAR metadata limits. |
+| CINF-13 / HIGH | Windows process launch combined `CREATE_SUSPENDED`, `CREATE_NEW_PROCESS_GROUP`, and `CREATE_BREAKAWAY_FROM_JOB`; run `47416057929` showed Windows 3.10 `WinError 87` for every native Job Object launch. | Private Job Object assignment does not require breakaway creation; the implementation now uses suspended/new-process-group flags without breakaway. Native Windows 3.12 tests and a source-level flag regression verify the corrected construction; Windows 3.10 still requires a fresh CI rerun. |
 
 Phase 9 adds opt-in `snapshot_limit_bytes` and
 `snapshot_total_limit_bytes` constructor parameters. They have no production

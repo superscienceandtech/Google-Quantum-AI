@@ -1085,7 +1085,6 @@ class WindowsProcessJobBackend:
     version = "1"
     containment_scope = "direct-process-and-assigned-descendants"
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
-    JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x00000800
 
     def __init__(self) -> None:
         if os.name != "nt":
@@ -1168,7 +1167,6 @@ class WindowsProcessJobBackend:
         information = ExtendedLimitInformation()
         information.basic_limit_information.limit_flags = (
             self.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-            | self.JOB_OBJECT_LIMIT_BREAKAWAY_OK
         )
         if not set_info(
             job,
@@ -1187,13 +1185,12 @@ class WindowsProcessJobBackend:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 bufsize=0,
-                cwd=cwd,
+                cwd=os.fspath(cwd),
                 env=dict(environment),
                 close_fds=True,
                 creationflags=(
                     0x00000004
                     | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-                    | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
                 ),
             )
         except BaseException:

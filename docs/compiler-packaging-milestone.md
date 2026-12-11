@@ -50,10 +50,13 @@ Continuous integration uses the lockfile on Ubuntu and Windows with Python
 3.10, 3.12, and 3.13. Its test job avoids benchmark workloads and requires no
 competition credentials. The compiler process-group lifecycle tests require
 POSIX process groups and descriptor-relative filesystem APIs; they are skipped
-where those APIs are unavailable. Run `47376653832` on HEAD
-`8a627296fecd40a38f20f4879dc25eb9b884c8c8` failed the Windows test jobs; that
-run predates the current uncommitted Windows changes and does not validate
-them. Current local Windows evidence and its limits are recorded below.
+where those APIs are unavailable. The earlier failed run `47376653832` predates
+the current Windows process fixes. CI run `48876662103` on commit
+`1ac7670f89b4b5bf6cbe35e4c02e02c209c93595` completed successfully for all six
+Ubuntu/Windows and Python 3.10/3.12/3.13 jobs, including tests and wheel/sdist
+builds. A subsequent local test-only stabilization is recorded in
+`compiler-infrastructure-core.md`; the exact published follow-up commit must
+still receive its own CI result.
 
 The lockfile is the source of truth for pinned build and test dependencies.
 No runtime dependency outside the Python standard library is currently
@@ -120,12 +123,11 @@ Local validation on Windows 11 / CPython 3.12.10 passed the combined KMX and
 artifact-handoff suites (58 tests, nine platform-specific skips). Native
 Windows 3.12 Job Object and timeout tests have passed directly. A broader
 non-packaging run on CPython 3.14.7 passed 167 tests with 104
-platform-specific skips.
-Windows final-input and parent-symlink reparse checks passed, but these local
-runs do not cover the complete repository Windows Python 3.10/3.12/3.13 CI
-matrix or prove race resistance. The locked full suite and packaging build were
-run under CPython 3.12.3 on WSL2; the native Windows package-build test was
-not run because no Windows `uv` executable was available.
+platform-specific skips. Windows final-input and parent-symlink reparse checks
+passed, but these local runs do not prove race resistance. On WSL2 / CPython
+3.12.3, the stabilized full suite passed 182 tests with 14 skips. The full
+native Windows Python 3.10/3.12/3.13 test and packaging matrix is established
+by CI run `48876662103` for commit `1ac7670`, not by WSL testing.
 
 The compiler subprocess implementation captures at most 16 MiB of protocol
 stdout and 256 KiB of stderr and enforces a wall-clock timeout. POSIX uses a
@@ -149,8 +151,8 @@ environment correction passed its focused native launch checks in run
 `48874459670`, but the complete Windows Python 3.10 job still failed: that
 runtime lacks `os.set_blocking`, and timeout tests raised `AttributeError`
 after child creation. The executor now falls back to blocking pipe workers
-when that API is absent; the corresponding timeout/cleanup verification is
-pending.
+when that API is absent; CI run `48876662103` verified the fallback and passed
+the complete six-job test/build matrix.
 Assignment or termination failures are diagnosed and do not become successful
 fallback cleanup. The implementation does not provide CPU, memory, filesystem,
 or network isolation, and Windows does not provide the POSIX

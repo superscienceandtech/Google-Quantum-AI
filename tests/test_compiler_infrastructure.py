@@ -1014,7 +1014,7 @@ import time
 
 marker = pathlib.Path(sys.argv[1])
 marker.write_text("started", encoding="utf-8")
-time.sleep(1.5)
+time.sleep(3.0)
 marker.write_text("survived", encoding="utf-8")
 """
         parent_source = """
@@ -1035,16 +1035,23 @@ time.sleep(10)
             (sys.executable, "-c", parent_source, str(marker), child_source),
             "python-test-compiler",
             "test-version",
-            timeout_seconds=0.75,
+            timeout_seconds=2.0,
         )
         output_dir = self.store.prepare_run("detached-child")[1]
         with self.assertRaises(TimeoutError):
             executor.compile(self.request, ExecutionContext(self.root, output_dir, 17))
 
-        deadline = time.monotonic() + 3.0
-        while not marker.exists() and time.monotonic() < deadline:
+        deadline = time.monotonic() + 4.0
+        survived = False
+        while time.monotonic() < deadline:
+            try:
+                survived = marker.read_text(encoding="utf-8") == "survived"
+            except FileNotFoundError:
+                pass
+            if survived:
+                break
             time.sleep(0.01)
-        self.assertTrue(marker.exists(), "detached child did not reach its completion marker")
+        self.assertTrue(survived, "detached child did not reach its completion marker")
         self.assertEqual(marker.read_text(encoding="utf-8"), "survived")
 
     def test_subprocess_nonzero_exit_reports_bounded_stderr(self):

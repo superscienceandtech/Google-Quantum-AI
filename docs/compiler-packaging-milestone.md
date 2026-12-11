@@ -54,9 +54,9 @@ where those APIs are unavailable. The earlier failed run `47376653832` predates
 the current Windows process fixes. CI run `48876662103` on commit
 `1ac7670f89b4b5bf6cbe35e4c02e02c209c93595` completed successfully for all six
 Ubuntu/Windows and Python 3.10/3.12/3.13 jobs, including tests and wheel/sdist
-builds. A subsequent local test-only stabilization is recorded in
-`compiler-infrastructure-core.md`; the exact published follow-up commit must
-still receive its own CI result.
+builds. The follow-up test stabilization was published as commit
+`3722b3c273b3f0a5bb18dc62a7c9b9785683c44a`; CI run `48879478634` also passed
+all six jobs, including their locked test and wheel/sdist steps.
 
 The lockfile is the source of truth for pinned build and test dependencies.
 No runtime dependency outside the Python standard library is currently
@@ -127,7 +127,7 @@ platform-specific skips. Windows final-input and parent-symlink reparse checks
 passed, but these local runs do not prove race resistance. On WSL2 / CPython
 3.12.3, the stabilized full suite passed 182 tests with 14 skips. The full
 native Windows Python 3.10/3.12/3.13 test and packaging matrix is established
-by CI run `48876662103` for commit `1ac7670`, not by WSL testing.
+by CI run `48879478634` for commit `3722b3c`, not by WSL testing.
 
 The compiler subprocess implementation captures at most 16 MiB of protocol
 stdout and 256 KiB of stderr and enforces a wall-clock timeout. POSIX uses a
@@ -151,8 +151,8 @@ environment correction passed its focused native launch checks in run
 `48874459670`, but the complete Windows Python 3.10 job still failed: that
 runtime lacks `os.set_blocking`, and timeout tests raised `AttributeError`
 after child creation. The executor now falls back to blocking pipe workers
-when that API is absent; CI run `48876662103` verified the fallback and passed
-the complete six-job test/build matrix.
+when that API is absent; CI runs `48876662103` and `48879478634` verified the
+fallback and passed the complete six-job test/build matrix.
 Assignment or termination failures are diagnosed and do not become successful
 fallback cleanup. The implementation does not provide CPU, memory, filesystem,
 or network isolation, and Windows does not provide the POSIX

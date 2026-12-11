@@ -123,6 +123,125 @@ class TestDoubleVerifier:
 
 @unittest.skipUnless(os.name == "nt", "native Windows process job required")
 class NativeWindowsProcessBackendTests(unittest.TestCase):
+    @staticmethod
+    def _kill_reap_and_close(process):
+        if process.poll() is None:
+            try:
+                process.kill()
+            except OSError:
+                if process.poll() is None:
+                    raise
+        process.wait(timeout=5)
+        for pipe in (process.stdin, process.stdout, process.stderr):
+            if pipe is not None:
+                pipe.close()
+
+    def test_windows_popen_creation_flag_environment_matrix(self):
+        create_suspended = getattr(subprocess, "CREATE_SUSPENDED", 0x00000004)
+        create_new_process_group = getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200
+        )
+        production_options = {
+            "cwd": os.fspath(Path.cwd()),
+            "env": {},
+            "close_fds": True,
+            "stdin": subprocess.PIPE,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "bufsize": 0,
+        }
+        cases = (
+            ("ordinary", {}, 0),
+            ("production_no_flags", production_options, 0),
+            (
+                "production_suspended_only",
+                production_options,
+                create_suspended,
+            ),
+            (
+                "production_group_only",
+                production_options,
+                create_new_process_group,
+            ),
+            (
+                "production_flags",
+                production_options,
+                create_suspended | create_new_process_group,
+            ),
+            (
+                "production_inherited_environment",
+                {**production_options, "env": None},
+                create_suspended | create_new_process_group,
+            ),
+            (
+                "production_default_cwd",
+                {**production_options, "cwd": None},
+                create_suspended | create_new_process_group,
+            ),
+            (
+                "production_inherited_handles",
+                {**production_options, "close_fds": False},
+                create_suspended | create_new_process_group,
+            ),
+        )
+        outcomes = {}
+
+        for name, options, creationflags in cases:
+            process = None
+            try:
+                process = subprocess.Popen(
+                    [sys.executable, "-c", "print('matrix-ok')"],
+                    creationflags=creationflags,
+                    **options,
+                )
+                if creationflags & create_suspended:
+                    self._kill_reap_and_close(process)
+                else:
+                    stdout, stderr = process.communicate(timeout=5)
+                    self.assertIn(b"matrix-ok", stdout)
+                    self.assertEqual(stderr, b"")
+                outcomes[name] = "passed"
+            except OSError as error:
+                outcomes[name] = (
+                    f"{type(error).__name__}: {error}; "
+                    f"winerror={getattr(error, 'winerror', None)}"
+                )
+            except subprocess.TimeoutExpired as error:
+                outcomes[name] = f"{type(error).__name__}: {error}"
+            finally:
+                if process is not None:
+                    self._kill_reap_and_close(process)
+
+        print(f"Windows subprocess launch matrix: {outcomes!r}")
+        self.assertEqual(
+            outcomes,
+            {name: "passed" for name, _, _ in cases},
+        )
+
+    def test_windows_job_backend_launches_with_inherited_environment(self):
+        module = __import__(
+            "tools.compiler_infrastructure",
+            fromlist=["WindowsProcessJobBackend"],
+        )
+        backend = module.WindowsProcessJobBackend()
+        process = None
+        try:
+            process = backend.launch(
+                [sys.executable, "-c", "print('job-matrix-ok')"],
+                cwd=Path.cwd(),
+                environment=os.environ.copy(),
+            )
+            stdout, stderr = process.communicate(timeout=5)
+            self.assertEqual(stdout.splitlines(), [b"job-matrix-ok"])
+            self.assertEqual(stderr, b"")
+            self.assertEqual(process.returncode, 0)
+        finally:
+            if process is not None:
+                try:
+                    backend.terminate(process)
+                finally:
+                    self._kill_reap_and_close(process)
+
     def test_windows_creation_flags_use_suspended_without_breakaway(self):
         module = __import__(
             "tools.compiler_infrastructure",
@@ -183,7 +302,7 @@ class NativeWindowsProcessBackendTests(unittest.TestCase):
         self.assertEqual(observed["env"], {})
         self.assertIsInstance(observed["cwd"], str)
         self.assertEqual(process.returncode, 0)
-        self.assertEqual(stdout, b"ok\n")
+        self.assertEqual(stdout.splitlines(), [b"ok"])
         self.assertEqual(stderr, b"")
         self.assertTrue(
             any("job" in item.lower() or "reaped" in item.lower()

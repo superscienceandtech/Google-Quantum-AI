@@ -151,63 +151,95 @@ class NativeWindowsProcessBackendTests(unittest.TestCase):
             "bufsize": 0,
         }
         cases = (
-            ("ordinary", {}, 0),
-            ("production_no_flags", production_options, 0),
+            ("ordinary", {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}, 0, True),
+            ("production_no_flags", production_options, 0, True),
             (
                 "production_suspended_only",
                 production_options,
                 create_suspended,
+                True,
             ),
             (
                 "production_group_only",
                 production_options,
                 create_new_process_group,
+                True,
             ),
             (
                 "production_flags",
                 production_options,
                 create_suspended | create_new_process_group,
+                True,
             ),
             (
                 "production_inherited_environment",
                 {**production_options, "env": None},
                 create_suspended | create_new_process_group,
+                True,
             ),
             (
                 "production_default_cwd",
                 {**production_options, "cwd": None},
                 create_suspended | create_new_process_group,
+                True,
             ),
             (
                 "production_inherited_handles",
                 {**production_options, "close_fds": False},
                 create_suspended | create_new_process_group,
+                True,
+            ),
+            (
+                "production_no_pipes",
+                {
+                    key: value
+                    for key, value in production_options.items()
+                    if key not in {"stdin", "stdout", "stderr", "bufsize"}
+                },
+                create_suspended | create_new_process_group,
+                False,
             ),
         )
         outcomes = {}
 
-        for name, options, creationflags in cases:
+        for name, options, creationflags, capture_output in cases:
             process = None
+            stage = "create"
             try:
                 process = subprocess.Popen(
-                    [sys.executable, "-c", "print('matrix-ok')"],
+                    [
+                        sys.executable,
+                        "-c",
+                        "print('matrix-ok')" if capture_output else "pass",
+                    ],
                     creationflags=creationflags,
                     **options,
                 )
+                stage = "run"
                 if creationflags & create_suspended:
                     self._kill_reap_and_close(process)
-                else:
+                    outcomes[name] = "created suspended"
+                elif capture_output:
                     stdout, stderr = process.communicate(timeout=5)
-                    self.assertIn(b"matrix-ok", stdout)
-                    self.assertEqual(stderr, b"")
-                outcomes[name] = "passed"
+                    if stdout.splitlines() != [b"matrix-ok"] or stderr:
+                        outcomes[name] = (
+                            f"unexpected output: stdout={stdout!r}, stderr={stderr!r}"
+                        )
+                    else:
+                        outcomes[name] = "passed"
+                else:
+                    process.wait(timeout=5)
+                    outcomes[name] = (
+                        "passed" if process.returncode == 0
+                        else f"exit status {process.returncode}"
+                    )
             except OSError as error:
                 outcomes[name] = (
-                    f"{type(error).__name__}: {error}; "
+                    f"{stage} {type(error).__name__}: {error}; "
                     f"winerror={getattr(error, 'winerror', None)}"
                 )
             except subprocess.TimeoutExpired as error:
-                outcomes[name] = f"{type(error).__name__}: {error}"
+                outcomes[name] = f"{stage} {type(error).__name__}: {error}"
             finally:
                 if process is not None:
                     self._kill_reap_and_close(process)
@@ -215,7 +247,10 @@ class NativeWindowsProcessBackendTests(unittest.TestCase):
         print(f"Windows subprocess launch matrix: {outcomes!r}")
         self.assertEqual(
             outcomes,
-            {name: "passed" for name, _, _ in cases},
+            {
+                name: "created suspended" if flags & create_suspended else "passed"
+                for name, _, flags, _ in cases
+            },
         )
 
     def test_windows_job_backend_launches_with_inherited_environment(self):

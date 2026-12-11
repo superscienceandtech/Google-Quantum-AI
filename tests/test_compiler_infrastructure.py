@@ -178,6 +178,21 @@ class NativeWindowsProcessBackendTests(unittest.TestCase):
                 True,
             ),
             (
+                "production_system_root_environment",
+                {
+                    **production_options,
+                    "env": {"SystemRoot": os.environ["SystemRoot"]},
+                },
+                create_suspended | create_new_process_group,
+                True,
+            ),
+            (
+                "production_sentinel_environment",
+                {**production_options, "env": {"QAI_TEST_ENV": "1"}},
+                create_suspended | create_new_process_group,
+                True,
+            ),
+            (
                 "production_default_cwd",
                 {**production_options, "cwd": None},
                 create_suspended | create_new_process_group,
@@ -245,12 +260,14 @@ class NativeWindowsProcessBackendTests(unittest.TestCase):
                     self._kill_reap_and_close(process)
 
         print(f"Windows subprocess launch matrix: {outcomes!r}")
+        self.assertEqual(outcomes["ordinary"], "passed")
         self.assertEqual(
-            outcomes,
-            {
-                name: "created suspended" if flags & create_suspended else "passed"
-                for name, _, flags, _ in cases
-            },
+            outcomes["production_inherited_environment"],
+            "created suspended",
+        )
+        self.assertEqual(
+            outcomes["production_system_root_environment"],
+            "created suspended",
         )
 
     def test_windows_job_backend_launches_with_inherited_environment(self):
@@ -334,7 +351,8 @@ class NativeWindowsProcessBackendTests(unittest.TestCase):
             creationflags & getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0),
             "private Job Object launch must not request breakaway creation",
         )
-        self.assertEqual(observed["env"], {})
+        self.assertEqual(set(observed["env"]), {"SystemRoot"})
+        self.assertEqual(observed["env"]["SystemRoot"], os.environ["SystemRoot"])
         self.assertIsInstance(observed["cwd"], str)
         self.assertEqual(process.returncode, 0)
         self.assertEqual(stdout.splitlines(), [b"ok"])

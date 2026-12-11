@@ -1103,6 +1103,26 @@ class WindowsProcessJobBackend:
         import ctypes
         from ctypes import wintypes
 
+        process_environment = dict(environment)
+        if not any(
+            name.casefold() == "systemroot" for name in process_environment
+        ):
+            system_root = next(
+                (
+                    value
+                    for name, value in os.environ.items()
+                    if name.casefold() == "systemroot"
+                ),
+                None,
+            )
+            if not system_root:
+                raise OSError(
+                    errno.ENOENT,
+                    "Windows process launch requires SystemRoot in the "
+                    "explicit or parent environment",
+                )
+            process_environment["SystemRoot"] = system_root
+
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         create_job = kernel32.CreateJobObjectW
         create_job.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
@@ -1186,7 +1206,7 @@ class WindowsProcessJobBackend:
                 stderr=subprocess.PIPE,
                 bufsize=0,
                 cwd=os.fspath(cwd),
-                env=dict(environment),
+                env=process_environment,
                 close_fds=True,
                 creationflags=(
                     0x00000004

@@ -138,9 +138,14 @@ Native Windows 3.12 testing has validated suspended assignment, normal
 completion, repeated execution, direct launch/cleanup, attached descendants,
 and descendants spawned immediately by the child. The launch flags omit
 `CREATE_BREAKAWAY_FROM_JOB`. Windows CI run `47416057929` reported
-`[WinError 87]` while that flag was present; removing it was a corrective
-change, but the historical result alone does not prove it caused the failure.
-Native Windows Python 3.10 verification remains pending.
+`[WinError 87]` while that flag was present, but later Windows Python 3.10
+matrix run `48872645841` isolated the failure to an explicitly empty
+environment mapping; the same launch settings succeeded with inherited
+environment, and varying flags, working directory, pipes, or handle
+inheritance did not resolve it. The Windows backend now adds only the parent's
+`SystemRoot` when the configured environment omits it, without inheriting the
+rest of the parent environment. Native Windows verification of this
+correction, including the minimal-`SystemRoot` case, remains pending.
 Assignment or termination failures are diagnosed and do not become successful
 fallback cleanup. The implementation does not provide CPU, memory, filesystem,
 or network isolation, and Windows does not provide the POSIX

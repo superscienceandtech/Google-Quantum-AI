@@ -10,6 +10,10 @@
   benchmark adapters, or claim that the official verifier or scorer has been
   tested.
 
+> Historical repository snapshot. Current package, build, and CI status is
+> maintained in [compiler-packaging-milestone.md](compiler-packaging-milestone.md)
+> and [compiler-infrastructure-core.md](compiler-infrastructure-core.md).
+
 ## Evidence labels
 
 - **SOURCE-VERIFIED:** directly observed in this checkout or in the cited

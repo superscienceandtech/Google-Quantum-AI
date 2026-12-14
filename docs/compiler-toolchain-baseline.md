@@ -3,6 +3,11 @@
 - **Updated:** 2026-11-19
 - **Status:** no project compiler toolchain or build baseline is defined.
 
+> Historical toolchain snapshot from 2026-11-19. The local Python packaging
+> and CI baseline now exists; see
+> [compiler-packaging-milestone.md](compiler-packaging-milestone.md). This
+> report remains useful only for the upstream/official compiler distinction.
+
 ## Evidence labels
 
 - **VERIFIED OFFICIAL** — direct official source, only for the content

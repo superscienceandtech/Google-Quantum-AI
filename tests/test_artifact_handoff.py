@@ -1,4 +1,6 @@
+import contextlib
 import io
+import json
 import os
 import tarfile
 import tempfile
@@ -8,6 +10,7 @@ import stat
 from pathlib import Path
 from unittest.mock import patch
 
+from tools import artifact_handoff
 from tools.artifact_handoff import (
     ArchiveLimits,
     HandoffError,
@@ -16,6 +19,25 @@ from tools.artifact_handoff import (
     validate_manifest,
     verify_manifest,
 )
+
+
+def valid_artifact_record():
+    return {
+        "artifact_id": "artifact-1",
+        "benchmark": "shared",
+        "original_filename": "artifact.bin",
+        "artifact_type": "official_competition",
+        "source": "test",
+        "retrieval_timestamp": None,
+        "file_size_bytes": None,
+        "sha256": None,
+        "version_or_commit": None,
+        "license_or_access_restriction": "unknown",
+        "classification": "locally_generated",
+        "verification_status": "LOCAL",
+        "redistribution_allowed": False,
+        "secret_or_salt_included": False,
+    }
 
 
 class ArtifactHandoffTests(unittest.TestCase):
@@ -114,7 +136,6 @@ class ArtifactHandoffTests(unittest.TestCase):
             )
             self.assertEqual(report["results"][0]["file_size_bytes"], 7)
 
-    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative replacement test")
     def test_tar_metadata_limit_is_enforced(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "metadata.tar"
@@ -124,8 +145,13 @@ class ArtifactHandoffTests(unittest.TestCase):
                 info.size = 1
                 archive.addfile(info, io.BytesIO(b"x"))
 
-            with self.assertRaisesRegex(HandoffError, "metadata"):
-                inspect_archive(path, ArchiveLimits(max_metadata_bytes=64))
+            with patch.object(
+                tarfile.TarInfo,
+                "_proc_pax",
+                side_effect=AssertionError("oversized PAX metadata was parsed"),
+            ):
+                with self.assertRaisesRegex(HandoffError, "metadata"):
+                    inspect_archive(path, ArchiveLimits(max_metadata_bytes=64))
 
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative replacement test")
     def test_manifest_rejects_parent_directory_replacement_at_open(self):
@@ -484,6 +510,121 @@ class ArtifactHandoffTests(unittest.TestCase):
             manifest = {"schema_version": 1, "artifacts": []}
             mutate(manifest)
             with self.assertRaises(HandoffError):
+                validate_manifest(manifest)
+
+    def test_manifest_loader_rejects_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(
+                '{"schema_version":1,"schema_version":1,"artifacts":[]}',
+                encoding="utf-8",
+            )
+            artifact_root = root / "artifacts"
+            artifact_root.mkdir()
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                result = artifact_handoff.main([
+                    "verify-manifest", str(manifest_path), str(artifact_root)
+                ])
+
+        self.assertEqual(result, 2)
+        self.assertIn("duplicate", stderr.getvalue())
+
+    def test_manifest_loader_rejects_input_over_byte_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(
+                '{"schema_version":1,"artifacts":[]}', encoding="utf-8"
+            )
+            artifact_root = root / "artifacts"
+            artifact_root.mkdir()
+            stderr = io.StringIO()
+            with patch.object(artifact_handoff, "DEFAULT_MAX_MANIFEST_BYTES", 16):
+                with contextlib.redirect_stderr(stderr):
+                    result = artifact_handoff.main([
+                        "verify-manifest", str(manifest_path), str(artifact_root)
+                    ])
+
+        self.assertEqual(result, 2)
+        self.assertIn("manifest size", stderr.getvalue())
+
+    def test_manifest_loader_rejects_excessively_long_integers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = root / "manifest.json"
+            artifact = valid_artifact_record()
+            artifact["file_size_bytes"] = 10**19
+            manifest_path.write_text(
+                json.dumps({"schema_version": 1, "artifacts": [artifact]}),
+                encoding="utf-8",
+            )
+            artifact_root = root / "artifacts"
+            artifact_root.mkdir()
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                result = artifact_handoff.main([
+                    "verify-manifest", str(manifest_path), str(artifact_root)
+                ])
+
+        self.assertEqual(result, 2)
+        self.assertIn("19-digit", stderr.getvalue())
+
+    def test_manifest_loader_rejects_excessive_json_nesting_before_decode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text("[[[[0]]]]", encoding="utf-8")
+            artifact_root = root / "artifacts"
+            artifact_root.mkdir()
+            stderr = io.StringIO()
+            with patch.object(
+                artifact_handoff.json,
+                "loads",
+                side_effect=AssertionError("excessively nested JSON was decoded"),
+            ):
+                with contextlib.redirect_stderr(stderr):
+                    result = artifact_handoff.main([
+                        "verify-manifest", str(manifest_path), str(artifact_root)
+                    ])
+
+        self.assertEqual(result, 2)
+        self.assertIn("nesting", stderr.getvalue())
+
+    def test_manifest_loader_ignores_brackets_inside_json_strings(self):
+        manifest = {
+            "schema_version": 1,
+            "artifacts": [valid_artifact_record()],
+        }
+        manifest["artifacts"][0]["source"] = 'source with [brackets] and {braces} and "quotes"'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            artifact_root = root / "artifacts"
+            artifact_root.mkdir()
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                result = artifact_handoff.main([
+                    "verify-manifest", str(manifest_path), str(artifact_root)
+                ])
+
+        self.assertEqual(result, 0)
+        self.assertIn('"schema_version":1', stdout.getvalue())
+
+    def test_manifest_api_bounds_artifact_count_and_text_size(self):
+        manifest = {
+            "schema_version": 1,
+            "artifacts": [valid_artifact_record(), valid_artifact_record()],
+        }
+        with patch.object(artifact_handoff, "DEFAULT_MAX_MANIFEST_ARTIFACTS", 1):
+            with self.assertRaisesRegex(HandoffError, "artifact count"):
+                validate_manifest(manifest)
+
+        manifest["artifacts"] = [valid_artifact_record()]
+        with patch.object(artifact_handoff, "DEFAULT_MAX_MANIFEST_TEXT_CHARS", 1):
+            with self.assertRaisesRegex(HandoffError, "text size"):
                 validate_manifest(manifest)
 
     def test_manifest_filename_cannot_escape_artifact_root(self):

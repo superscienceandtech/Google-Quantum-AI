@@ -7,6 +7,11 @@
 - **Decision:** project compiler architecture is **BLOCKED**; no project
   compiler or approved architecture was found in the checkout.
 
+> Historical architecture-authority snapshot. This does not describe the
+> current package/build configuration; see
+> [compiler-packaging-milestone.md](compiler-packaging-milestone.md). The
+> absence of an approved official compiler architecture remains applicable.
+
 ## Evidence labels
 
 - **VERIFIED OFFICIAL** — direct evidence from an official competition page or

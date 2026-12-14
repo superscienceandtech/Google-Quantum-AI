@@ -171,7 +171,6 @@ class KickmixCompilerTests(unittest.TestCase):
     def test_metric_profile_uses_final_name_for_redeclared_register(self):
         source = 'REGISTER r0 "before"\nREGISTER r0 "after"\nX q0\n'
         self.assertEqual(compile_kmx(source, optimize=False).output_text, source)
-
         self.assertEqual(
             Wire(WireKind.QUBIT, MAX_COMPETITION_QUBIT_OR_BIT_ID).index,
             MAX_COMPETITION_QUBIT_OR_BIT_ID,
@@ -186,6 +185,16 @@ class KickmixCompilerTests(unittest.TestCase):
             compile_kmx(f"X q0 if b{MAX_COMPETITION_QUBIT_OR_BIT_ID}\n")
         with self.assertRaises(ValueError):
             Wire(WireKind.QUBIT, MAX_UPSTREAM_QUBIT_OR_BIT_ID)
+
+    def test_wire_ids_reject_large_significant_values_before_integer_conversion(self):
+        source = f"X q{'9' * 5000}\n"
+        with patch("builtins.int", side_effect=AssertionError("large integer conversion")):
+            with self.assertRaises(KmxSyntaxError):
+                parse_kmx(source)
+
+    def test_wire_ids_preserve_leading_zeroes(self):
+        circuit = parse_kmx(f"X q{'0' * 5000}1\n")
+        self.assertEqual(circuit.instructions[0].operands[0].index, 1)
 
     def test_resource_summary_counts_typed_ids_and_metadata(self):
         circuit = parse_kmx(

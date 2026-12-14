@@ -2,7 +2,7 @@
 
 - **Status:** **VERIFIED LOCALLY** implementation; **ENGINEERING PROPOSAL**,
   not an approved compiler or competition API.
-- **Date:** 2026-11-19
+- **Updated:** 2026-12-11
 - **Scope:** request validation, in-process and subprocess execution seams,
   injected verification, artifact integrity, deterministic manifests, and
   structured outcomes.
@@ -298,10 +298,13 @@ penetration testing.
 | CINF-09 / MEDIUM | Failure manifests stored unredacted request options; the early input-integrity failure path could also include unredacted executor diagnostics. | Failure manifests now redact secret-like request fields, and returned compilation diagnostics are redacted before integrity-failure publication. Covered by `test_failure_manifests_redact_sensitive_request_values` and `test_input_mutation_failure_manifest_redacts_executor_diagnostics`. |
 | CINF-10 / MEDIUM | A verifier reading the live artifact descriptor could observe concurrent content changes that were restored before the post-use digest check. | `open_verified` now copies and hashes into a private temporary snapshot before handoff; the consumer cannot observe subsequent source-file changes. Covered by `test_open_verified_snapshot_is_stable_if_source_changes_and_is_restored`. |
 | CINF-11 / MEDIUM | Snapshot creation duplicates every verified artifact into temporary storage, with no per-artifact or aggregate size quota. A large artifact set can exhaust that filesystem and block verification. | The infrastructure reports temporary-file write failures and does not fall back to live streams. A safe quota requires an approved artifact-size/resource policy; no unverified limit was introduced. |
-| CINF-12 / MEDIUM | Artifact hashing and manifest verification resolved paths before reopening, and artifact TAR/PAX metadata lacked the same explicit metadata bound used for ZIP central directories. | POSIX artifact and manifest opens now walk components relative to no-follow directory descriptors; Windows artifact opens use reparse-point-aware handles. TAR/PAX metadata estimates are bounded by `max_metadata_bytes`. Regressions cover deterministic parent replacement and TAR metadata limits. |
+| CINF-12 / MEDIUM | Artifact hashing and manifest verification resolved paths before reopening. | POSIX artifact and manifest opens now walk components relative to no-follow directory descriptors; Windows artifact opens use reparse-point-aware handles. Regressions cover deterministic parent replacement. These checks do not eliminate all Windows parent-replacement races. |
 | CINF-13 / HIGH | Windows Python 3.10 CI run `48872645841` showed `WinError 87` when `Popen` received an explicitly empty `env={}`; inherited environment succeeded, and changing launch flags, working directory, pipes, or handle inheritance did not. The earlier breakaway-flag hypothesis from run `47416057929` was not supported by this matrix. | The backend preserves the configured environment and adds only the parent's `SystemRoot` when missing. Run `48874459670` confirmed the minimal `SystemRoot` launch and the production backend launch test. Suspended creation, Job Object assignment, and resume ordering remain unchanged. |
 | CINF-14 / HIGH | Windows Python 3.10 CI run `48874459670` exposed `AttributeError` because that runtime does not provide `os.set_blocking`; the exception occurred after process creation and left children running, which also caused temporary-directory cleanup errors. | Windows runtimes without `os.set_blocking` now use blocking pipe workers; output capture and process waits remain bounded, and Job Object termination is unchanged. Run `48876662103` passed all six Ubuntu/Windows × Python 3.10/3.12/3.13 jobs, including the forced blocking-pipe regression test on Windows Python 3.10. |
 | CINF-15 / TEST RELIABILITY | One WSL2 full-suite run on CPython 3.12.3 failed `test_detached_descendant_can_outlive_timeout` because its marker was absent. Five isolated reruns passed. The test used a 0.75-second timeout for a subprocess tree whose detached child had to start and write a marker before that deadline; a timing race under full-suite load is the leading hypothesis, not a confirmed production process-management defect. | The test now gives the parent a 2-second timeout, keeps the detached child alive for 3 seconds, and polls with a bounded deadline for the final `survived` marker rather than checking only for initial file existence. Five focused reruns and a full 182-test run (14 skipped) passed on WSL2/CPython 3.12.3. CI run `48879478634` passed all six platform/Python jobs for the published test adjustment. |
+| CINF-16 / MEDIUM | `_parse_wire` converted an untrusted, arbitrarily long decimal ID before validating its small allowed range; this can be disproportionately expensive on Python 3.10. | Significant decimal digits are range-checked before `int()` and leading zeroes are normalized first. `test_wire_ids_reject_large_significant_values_before_integer_conversion` and `test_wire_ids_preserve_leading_zeroes` cover rejection and compatibility. |
+| CINF-17 / MEDIUM | Artifact manifest CLI used unbounded `json.load`, accepted duplicate object keys, and API validation had no artifact-count or aggregate-text bound. Deep nesting could also expand parser memory beyond the input byte count. | Manifest input is opened as a regular file and read to a 16 MiB cap; a depth-3 pre-scan runs before JSON decoding; duplicate keys and integers over 19 digits are rejected; API validation caps records at 100,000 and aggregate text at 16 MiB. Regressions cover duplicate keys, byte limits, depth, integers, and API bounds. These are local defensive limits, not official manifest constraints. |
+| CINF-18 / MEDIUM | TAR/PAX extension records were parsed by `tarfile` before the post-parse metadata estimate could reject oversized records. | A `TarInfo` subclass checks cumulative padded PAX-body bytes against `max_metadata_bytes` before calling the standard-library parser. The existing TAR metadata regression now also asserts the oversized body is not parsed. The limit bounds input bytes, not Python heap overhead or total process memory. |
 
 Phase 9 adds opt-in `snapshot_limit_bytes` and
 `snapshot_total_limit_bytes` constructor parameters. They have no production
@@ -315,14 +318,27 @@ privilege model, or every POSIX filesystem's hard-link/fsync guarantees.
 
 ## Reproducible validation
 
-From the repository root, with Python 3.10 or newer on the supported POSIX
-filesystem described above:
+The local package declares Python `>=3.10`; CI exercises Ubuntu and Windows
+with Python 3.10, 3.12, and 3.13. From the repository root, use the locked
+environment:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
-python3 -B -c 'import ast, pathlib; paths=("tools/verify_sha256.py", "tests/test_verify_sha256.py", "tools/compiler_infrastructure.py", "tests/test_compiler_infrastructure.py"); [ast.parse(pathlib.Path(path).read_text(), filename=path) for path in paths]; print("Syntax OK:", ", ".join(paths))'
+uv lock --check
+uv run --locked --no-sync --extra test -- python -m unittest discover -s tests -v
+uv run --locked --no-sync --extra test -- python -m unittest tests.test_packaging -v
+uv run --locked --no-sync --extra test -- python -m build --no-isolation --wheel --sdist
 ```
 
-Both commands use the standard library. There is still no project-wide
-compiler build system or dependency manifest; this validation applies to the
-utility and compiler-neutral infrastructure only.
+On WSL2/Linux x86_64 with CPython 3.12.3 and uv 0.12.19, the current audit
+suite passed 190 tests with 14 platform-specific skips. The isolated packaging
+test builds wheel and sdist in a temporary source copy, installs the wheel
+into a separate target, and imports it with Python isolated mode (`-I`) from
+outside the source copy. A direct build command writes to `dist/`; preserve
+existing outputs or pass an approved temporary `--outdir` when running it in
+a worktree that already contains generated files.
+
+CI run `48879917043` passed all six Ubuntu/Windows and Python 3.10/3.12/3.13
+jobs on base commit `05c3075317aa7984fb43619092433c933611ddb0`; it ran lock
+verification, tests, and wheel/sdist builds. That CI run predates the
+uncommitted changes from this audit. No official compiler, verifier, or
+benchmark integration is provided by these local tests.

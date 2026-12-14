@@ -1,10 +1,14 @@
 # Compiler Infrastructure Progress
 
-- **Updated:** 2026-11-19
+- **Updated:** 2026-12-11
 - **Owner:** Srijon
 - **Branch:** `feat/compiler-infrastructure`
-- **HEAD:** `6c63c152972bd2e920ed72514dbb9bb7e4e1d6dd`
+- **Last historical milestone HEAD:** `6c63c152972bd2e920ed72514dbb9bb7e4e1d6dd`
 - **Deadline:** 2026-11-20
+
+> Entries through the 2026-11-19 milestones are historical. The current audit
+> continuation is recorded at the end of this log; current setup instructions
+> are maintained in [compiler-packaging-milestone.md](compiler-packaging-milestone.md).
 
 Evidence labels in this log use **VERIFIED LOCALLY**, **VERIFIED UPSTREAM**,
 **VERIFIED OFFICIAL**, **PAPER-DERIVED**, **ENGINEERING PROPOSAL**,
@@ -232,3 +236,33 @@ those blocked project contracts.
   matches the observed file hash. A different newer supplied hash was not
   present in the available task context, so that comparison remains
   **UNKNOWN** rather than evidence of a file change.
+
+## Comprehensive audit continuation — 2026-12-11
+
+- Baseline branch was `feat/compiler-infrastructure` at
+  `05c3075317aa7984fb43619092433c933611ddb0`, tracking the same remote commit
+  with no divergence. The pre-existing modified `README.md`, untracked phase
+  reports, `build/`, `dist/`, egg-info, and Python cache directories were
+  preserved and not staged.
+- Fixed KMX wire-ID parsing so out-of-range significant digits are rejected
+  before integer conversion while long leading-zero forms remain accepted.
+- Bounded artifact manifest intake to 16 MiB, rejected duplicate JSON keys,
+  capped JSON nesting, integer token length, artifact count, and aggregate
+  text, and rejected oversized PAX bodies before the standard-library parser
+  reads them.
+- Added regressions for large wire IDs, leading zeros, duplicate/oversized/
+  deeply nested manifests, integer and API bounds, string-escaped brackets,
+  and pre-parse TAR metadata rejection.
+- Focused owned-module suite on WSL2/Linux x86_64, CPython 3.12.3, uv 0.12.19:
+  exit 0; `Ran 190 tests`; 176 passed, 14 skipped, zero failures/errors.
+  `uv lock --check`, AST parsing of 13 Python files, and targeted
+  `git diff --check` also passed.
+- CI run `48879917043` passed on the base commit in all six Ubuntu/Windows ×
+  Python 3.10/3.12/3.13 jobs; each ran 182 tests (Ubuntu: 14 skipped;
+  Windows: 108 skipped), with lock verification and wheel/sdist builds.
+  This run predates this uncommitted audit continuation.
+- Official compiler, verifier, and benchmark integration remain **BLOCKED**
+  on authoritative artifacts. The local subprocess lifecycle is not a
+  security sandbox; detached POSIX descendants and Windows concurrent parent
+  reparse-point replacement remain documented limitations.
+- No commit, push, pull request, merge, or publication was performed.

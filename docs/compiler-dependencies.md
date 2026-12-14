@@ -1,32 +1,32 @@
 # Compiler Infrastructure Dependency Inventory
 
-- **Updated:** 2026-11-19
-- **Repository snapshot:** `feat/compiler-infrastructure` at
-  `7165220562da2bb34bf2700ee844ad4a312e3b13`
+- **Updated:** 2026-12-11
+- **Current package and environment workflow:** see
+  [compiler-packaging-milestone.md](compiler-packaging-milestone.md).
 
 ## Project-owned code
 
-There is no dependency manifest or lockfile in the committed project tree.
-The SHA-256 utility and compiler-neutral infrastructure proposal import Python
-standard-library modules plus the local `tools` module.
+The `invsqrt-opt` distribution is configured in `pyproject.toml` and pinned
+through `uv.lock`. It declares Python `>=3.10` and no third-party runtime
+dependencies. Local infrastructure and the KMX parser use the Python standard
+library plus project-owned `tools` modules.
 
 | Dependency | Use | Version status |
 |---|---|---|
-| Python standard library: `argparse`, `errno`, `hashlib`, `stat`, `sys`, `pathlib`, `typing` | SHA-256 CLI, regular-file check, file reading, argument validation and process status. | Comes with Python; no project Python version policy is declared. |
-| Python standard library: `unittest`, `subprocess`, `tempfile`, `os` | Utility tests, isolated CLI invocation, and platform-conditional FIFO regression test. | Comes with Python; no third-party test dependency. |
-| Python standard library: `json`, `math`, `re`, `dataclasses`, `enum`, `types`, `typing` | Compiler-neutral request validation, protocols, artifact metadata, and deterministic JSON manifests in the current worktree. | Comes with Python; no third-party dependency. |
-| Python standard library: `contextlib`, `secrets`, `threading`, `concurrent.futures`, `platform`, `signal`, `subprocess` | Descriptor-backed artifact streams, manifest publication, runtime metadata, concurrency tests, and bounded subprocess execution tests. | Comes with Python; no third-party dependency. |
-| Local `tools.verify_sha256` module | Test access to parser and file hashing functions. | Project-owned source, not an external dependency. |
+| Python standard library | KMX parsing, optimization, artifact integrity and inspection, compiler-neutral execution, and score aggregation. | Runtime dependency; no third-party runtime package is declared. |
+| `setuptools==84.2.1` | PEP 517 build backend. | Exact build-system pin in `pyproject.toml`; also present in the locked test extra. |
+| `build==1.6.1` | Wheel and sdist validation. | Exact optional test dependency in `pyproject.toml` and `uv.lock`. |
+| `pytest==9.1.1` | Optional developer test runner/configuration. | Exact optional test dependency; current CI invokes `unittest`, and the repository tests use `unittest`. |
 
-**VERIFIED LOCALLY:** AST inspection of the local Python files found only
-standard-library imports and the local `tools` module. The utility and
-compiler-neutral infrastructure tests ran with Python 3.12.3 without
-installing packages. There is no project dependency manifest; no pinning is
-currently justified for standard-library modules.
+`requires-python = ">=3.10"` declares the minimum, not a maximum. CI tests
+Ubuntu and Windows with Python 3.10, 3.12, and 3.13. Python 3.11 and platforms
+other than those CI runners are not certified by that matrix. The locked
+environment is checked with `uv lock --check`; setup and build commands are
+documented in the linked packaging guide.
 
-The use of assignment expressions in `verify_sha256.py` requires Python 3.8
-or newer as a syntax matter. This is a compatibility floor implied by the
-source, not an approved project support policy.
+The local Python modules import standard-library modules and the project's
+own packages. The upstream Kickmix/Qualtran toolchain below is not a runtime
+dependency of this distribution.
 
 ## Upstream-only dependencies
 
@@ -41,7 +41,7 @@ not dependencies of the current committed project:
 | C++ compiler | Kickmix BUILD uses C++20 and `-march=native`; no minimum compiler release is identified in the dossier. | **UPSTREAM-ONLY / UNVERIFIED COMPATIBILITY**; g++ 13.3.0 is present, but no upstream build was run. |
 | pybind11 | Upstream package build pins 2.12.0; Bazel metadata also references `pybind11_bazel` 2.11.1. | **UPSTREAM-ONLY**, not installed locally; not required by local Python code. |
 | NumPy | Declared as Kickmix wheel runtime dependency without a version pin in the cited BUILD metadata. | **UPSTREAM-ONLY**; not imported by the local checker or tests. |
-| pytest | Listed in upstream Kickmix development/wheel-test instructions. | **UPSTREAM DEVELOPMENT TOOL**, not used by local tests and unavailable locally. |
+| pytest | Listed in upstream Kickmix development/wheel-test instructions; also pinned in the local test extra. | **DEVELOPMENT TOOL** locally and upstream; the current local suite invokes `unittest`. |
 | GoogleTest | Upstream module metadata pins 1.14.0 for C++ tests. | **UPSTREAM-ONLY**, not a project dependency. |
 | setuptools / wheel | Upstream Kickmix Python package build requirements. | **UPSTREAM-ONLY**, not required to run the local checker/tests. |
 
@@ -63,27 +63,20 @@ verifier, or project dependency.
 
 ## Local tool availability
 
-Observed on 2026-11-13:
-
-- Available: Python 3.12.3, pip 24.0, g++ 13.3.0, uv 0.12.19, GNU Make
-  4.3, Node.js 24.21.0.
-- Unavailable: CMake, Bazel, Bazelisk, pytest, pybind11.
-- No dependencies were installed.
-
-Tools present on the host are not automatically project dependencies.
+Observed for this audit on 2026-12-11: WSL2 Linux x86_64, CPython 3.12.3,
+and uv 0.12.19. These describe the local validation environment, not the
+supported platform matrix. Tools present on the host are not automatically
+project dependencies.
 
 ## Dependency policy and blockers
 
-- Do not add a package, lockfile, or build tool until a project interface and
-  build workflow require it.
 - Do not add Qualtran/Kickmix as a runtime dependency merely because the
   competition paper or upstream docs reference it.
-- Before any compiler dependency pinning, obtain the approved architecture,
-  project-supported Python/compiler versions, build entry point, and policy
-  for provenance/hash verification.
+- The local package build and test dependencies are pinned; do not describe
+  those pins as a compiler toolchain or official integration.
 - Before benchmark dependencies or optional datasets are added, obtain the
   official verifier and data contracts from the competition owners.
 
-Dependency pinning for the project compiler is **BLOCKED** pending owner
-decisions. The current standard-library utility workflow has no third-party
-dependency to pin.
+An official compiler, verifier, and benchmark integration dependency set
+remains **BLOCKED** pending authoritative owner artifacts. The local package
+does not claim to implement those interfaces.

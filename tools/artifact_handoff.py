@@ -24,6 +24,10 @@ DEFAULT_MAX_ARCHIVE_MEMBERS = 100_000
 DEFAULT_MAX_ARCHIVE_METADATA_BYTES = 16 * 1024 * 1024
 DEFAULT_MAX_MEMBER_BYTES = 512 * 1024 * 1024
 DEFAULT_MAX_TOTAL_BYTES = 1024 * 1024 * 1024
+DEFAULT_MAX_MANIFEST_BYTES = 16 * 1024 * 1024
+DEFAULT_MAX_MANIFEST_ARTIFACTS = 100_000
+DEFAULT_MAX_MANIFEST_TEXT_CHARS = 16 * 1024 * 1024
+MAX_MANIFEST_JSON_DEPTH = 3
 CLASSIFICATIONS = frozenset({
     "official_competition",
     "official_verifier",
@@ -528,8 +532,31 @@ def inspect_archive(path: Path, limits: Optional[ArchiveLimits] = None) -> dict:
                         "compression-ratio limits are not supported for TAR archives"
                     )
                 archive_source.seek(0)
+                pax_metadata_bytes = 0
+                max_metadata_bytes = limits.max_metadata_bytes
+
+                class BoundedTarInfo(tarfile.TarInfo):
+                    def _proc_pax(self, tarfile_object):
+                        nonlocal pax_metadata_bytes
+                        padded_size = self._block(self.size)
+                        next_size = pax_metadata_bytes + padded_size
+                        if (
+                            max_metadata_bytes is not None
+                            and next_size > max_metadata_bytes
+                        ):
+                            raise HandoffError(
+                                f"archive metadata size {next_size} exceeds limit "
+                                f"{max_metadata_bytes}"
+                            )
+                        pax_metadata_bytes = next_size
+                        return super()._proc_pax(tarfile_object)
+
                 try:
-                    archive_context = tarfile.open(fileobj=archive_source, mode="r:*")
+                    archive_context = tarfile.open(
+                        fileobj=archive_source,
+                        mode="r:*",
+                        tarinfo=BoundedTarInfo,
+                    )
                 except tarfile.TarError as error:
                     raise HandoffError("unsupported or invalid archive") from error
                 max_members = (
@@ -657,6 +684,10 @@ def validate_manifest(value: object) -> dict:
         raise HandoffError("unsupported manifest schema version")
     if not isinstance(value["artifacts"], list):
         raise HandoffError("manifest artifacts must be a list")
+    if len(value["artifacts"]) > DEFAULT_MAX_MANIFEST_ARTIFACTS:
+        raise HandoffError(
+            f"manifest artifact count exceeds limit {DEFAULT_MAX_MANIFEST_ARTIFACTS}"
+        )
 
     required = {
         "artifact_id",
@@ -676,6 +707,20 @@ def validate_manifest(value: object) -> dict:
     }
     identifiers: set[str] = set()
     names: set[str] = set()
+    text_characters = 0
+    string_fields = (
+        "artifact_id",
+        "benchmark",
+        "original_filename",
+        "artifact_type",
+        "source",
+        "retrieval_timestamp",
+        "sha256",
+        "version_or_commit",
+        "license_or_access_restriction",
+        "classification",
+        "verification_status",
+    )
     for index, artifact in enumerate(value["artifacts"]):
         if not isinstance(artifact, dict) or set(artifact) != required:
             raise HandoffError(
@@ -686,6 +731,15 @@ def validate_manifest(value: object) -> dict:
                     "verification_status"):
             if type(artifact[key]) is not str:
                 raise HandoffError(f"manifest artifact {index} field {key} must be a string")
+        text_characters += sum(
+            len(artifact[key])
+            for key in string_fields
+            if isinstance(artifact[key], str)
+        )
+        if text_characters > DEFAULT_MAX_MANIFEST_TEXT_CHARS:
+            raise HandoffError(
+                f"manifest text size exceeds limit {DEFAULT_MAX_MANIFEST_TEXT_CHARS}"
+            )
         if not artifact["artifact_id"]:
             raise HandoffError(f"manifest artifact {index} has an empty artifact_id")
         if artifact["artifact_id"] in identifiers:
@@ -732,6 +786,66 @@ def validate_manifest(value: object) -> dict:
                     f"manifest artifact {index} sha256 must be lowercase hexadecimal"
                 )
     return value
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise HandoffError("manifest contains a duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _parse_manifest_integer(value: str) -> int:
+    digits = value[1:] if value.startswith("-") else value
+    if len(digits) > 19:
+        raise HandoffError("manifest integer exceeds the 19-digit limit")
+    return int(value, 10)
+
+
+def _check_manifest_json_depth(text: str) -> None:
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+            continue
+        if character == '"':
+            in_string = True
+        elif character in "[{":
+            depth += 1
+            if depth > MAX_MANIFEST_JSON_DEPTH:
+                raise HandoffError(
+                    f"manifest JSON nesting exceeds limit {MAX_MANIFEST_JSON_DEPTH}"
+                )
+        elif character in "]}":
+            depth -= 1
+
+
+def _load_manifest(path: Path) -> object:
+    with _open_regular_file(path, "manifest") as source:
+        contents = source.read(DEFAULT_MAX_MANIFEST_BYTES + 1)
+    if len(contents) > DEFAULT_MAX_MANIFEST_BYTES:
+        raise HandoffError(
+            f"manifest size exceeds limit {DEFAULT_MAX_MANIFEST_BYTES}"
+        )
+    try:
+        text = contents.decode("utf-8")
+        _check_manifest_json_depth(text)
+        return json.loads(
+            text,
+            object_pairs_hook=_reject_duplicate_json_keys,
+            parse_int=_parse_manifest_integer,
+        )
+    except RecursionError as error:
+        raise HandoffError("manifest JSON nesting exceeds the parser limit") from error
 
 
 def verify_manifest(manifest: dict, artifact_root: Path) -> dict:
@@ -901,8 +1015,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         if arguments.command == "inspect-archive":
             report = inspect_archive(arguments.archive, _parse_limits(arguments))
         elif arguments.command == "verify-manifest":
-            with arguments.manifest.open("r", encoding="utf-8") as source:
-                manifest = json.load(source)
+            manifest = _load_manifest(arguments.manifest)
             report = verify_manifest(manifest, arguments.artifact_root)
         else:
             path = arguments.artifact

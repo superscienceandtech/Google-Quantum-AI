@@ -1,11 +1,12 @@
 # Compiler Infrastructure Environment
 
-- **Updated:** 2026-11-19
-- **Current project snapshot:** branch `feat/compiler-infrastructure`,
-  commit `6c63c152972bd2e920ed72514dbb9bb7e4e1d6dd`
-- **Status:** records verified utility, generic infrastructure, and local KMX
-  workflows.
-  It is not a build guide for a competition compiler or benchmarks.
+- **Status pointer updated:** 2026-12-11
+- **Current package and test workflow:** see
+  [compiler-packaging-milestone.md](compiler-packaging-milestone.md).
+- **Historical snapshot:** the observations below describe the 2026-11-19
+  checkout at `6c63c152972bd2e920ed72514dbb9bb7e4e1d6dd`; statements about
+  missing manifests, lockfiles, CI, or supported Python versions are not
+  current project configuration.
 
 ## Evidence and scope
 

@@ -390,9 +390,17 @@ def _parse_wire(token: _Token, line_number: int) -> Wire:
     if match is None:
         raise KmxSyntaxError(f"invalid wire ID: {token.value!r}", line_number)
     prefix, digits = match.groups()
+    kind = WireKind(prefix)
+    significant_digits = digits.lstrip("0") or "0"
+    maximum = (
+        MAX_LOCAL_REGISTERS - 1
+        if kind is WireKind.REGISTER
+        else MAX_UPSTREAM_QUBIT_OR_BIT_ID - 1
+    )
+    if len(significant_digits) > len(str(maximum)):
+        raise KmxSyntaxError("wire ID exceeds its configured limit", line_number)
     try:
-        index = int(digits, 10)
-        kind = WireKind(prefix)
+        index = int(significant_digits, 10)
         return Wire(kind, index)
     except (ValueError, OverflowError) as error:
         raise KmxSyntaxError(str(error), line_number) from error

@@ -3,6 +3,11 @@
 This package provides local compiler infrastructure only. It does not claim
 official KMB/Kickmix compatibility or official verifier/scorer acceptance.
 
+**Current verification note (2026-12-11):** CI run `48879917043` passed on
+base commit `05c3075317aa7984fb43619092433c933611ddb0`. Its results predate the
+uncommitted audit changes in the current worktree; those changes have not run
+in CI.
+
 ## Package layout
 
 The distribution is named `invsqrt-opt`. The public local compiler imports are:
@@ -48,15 +53,11 @@ uv run --locked --extra test -- python -m unittest discover -s tests -v
 
 Continuous integration uses the lockfile on Ubuntu and Windows with Python
 3.10, 3.12, and 3.13. Its test job avoids benchmark workloads and requires no
-competition credentials. The compiler process-group lifecycle tests require
-POSIX process groups and descriptor-relative filesystem APIs; they are skipped
-where those APIs are unavailable. The earlier failed run `47376653832` predates
-the current Windows process fixes. CI run `48876662103` on commit
-`1ac7670f89b4b5bf6cbe35e4c02e02c209c93595` completed successfully for all six
-Ubuntu/Windows and Python 3.10/3.12/3.13 jobs, including tests and wheel/sdist
-builds. The follow-up test stabilization was published as commit
-`3722b3c273b3f0a5bb18dc62a7c9b9785683c44a`; CI run `48879478634` also passed
-all six jobs, including their locked test and wheel/sdist steps.
+competition credentials. The current base commit's run `48879917043` passed
+lock verification, tests, and wheel/sdist builds in all six jobs. Each job ran
+182 tests; Ubuntu reported 14 skips and Windows 108 skips because
+platform-specific tests are not applicable there. This is evidence for the
+base commit only, not for uncommitted changes in this audit.
 
 The lockfile is the source of truth for pinned build and test dependencies.
 No runtime dependency outside the Python standard library is currently
@@ -74,7 +75,10 @@ member count, individual and total uncompressed bytes, and ZIP central-
 directory metadata before loading archive members (256 MiB archive size,
 100,000 members, 512 MiB per file, 1 GiB total, and 16 MiB ZIP metadata by
 default). TAR members are traversed incrementally and bounded by the member
-and byte limits. ZIP metadata preflight uses Python's internal end-record
+and byte limits. Cumulative padded PAX extension-body bytes are checked against
+the metadata limit before the standard-library PAX parser reads them; the
+subsequent TAR metadata estimate is post-parse and neither limit bounds total
+Python heap usage. ZIP metadata preflight uses Python's internal end-record
 reader; if that capability is unavailable, ZIP inspection fails closed. These
 controls are not a process or memory sandbox. For the KMX CLI, POSIX input and
 output paths are traversed component-by-component relative to open directory
@@ -104,11 +108,16 @@ complete race protection against an actor able to mutate entries inside the
 opened output directory, nor do they constitute a sandbox.
 
 The artifact handoff utilities are read-only and do not extract archive
-members. Archive paths and duplicate/colliding names are validated, archive
-ZIP central-directory metadata, TAR/PAX metadata estimates and
-decompressed-byte counts are bounded, and archive symlink, hard-link, and
-special-file entries are rejected. POSIX artifact and manifest intake now walks
-directory components with `O_NOFOLLOW`/`O_DIRECTORY` descriptor-relative opens;
+members. Archive paths and duplicate/colliding names are validated, ZIP
+central-directory metadata, TAR/PAX extension-body bytes, and decompressed-byte
+counts are bounded, and archive symlink, hard-link, and special-file entries
+are rejected. Manifest CLI input is limited to 16 MiB; duplicate JSON keys are
+rejected, JSON nesting is capped at depth 3 before decoding, and in-memory
+validation limits artifact records to 100,000 and aggregate text to 16 MiB.
+JSON integers longer than 19 digits are rejected. These are local defensive
+limits, not official manifest-schema limits. POSIX artifact and manifest
+intake now walks directory components with `O_NOFOLLOW`/`O_DIRECTORY`
+descriptor-relative opens;
 component replacement is rejected and the final component is opened no-follow.
 This is stronger than the earlier resolve/reopen flow but is not a trusted-root
 guarantee against every ordinary-directory replacement before a component is
@@ -119,15 +128,17 @@ reparse behavior is not race-free. Treat artifact roots as trusted against
 concurrent hostile mutation unless a broader handle-relative implementation is
 adopted.
 
-Local validation on Windows 11 / CPython 3.12.10 passed the combined KMX and
-artifact-handoff suites (58 tests, nine platform-specific skips). Native
+Historical local validation on Windows 11 / CPython 3.12.10 passed the
+combined KMX and artifact-handoff suites (58 tests, nine platform-specific
+skips). Native
 Windows 3.12 Job Object and timeout tests have passed directly. A broader
 non-packaging run on CPython 3.14.7 passed 167 tests with 104
 platform-specific skips. Windows final-input and parent-symlink reparse checks
-passed, but these local runs do not prove race resistance. On WSL2 / CPython
-3.12.3, the stabilized full suite passed 182 tests with 14 skips. The full
-native Windows Python 3.10/3.12/3.13 test and packaging matrix is established
-by CI run `48879478634` for commit `3722b3c`, not by WSL testing.
+passed, but these local runs do not prove race resistance. Earlier WSL2 /
+CPython 3.12.3 validation passed 182 tests with 14 skips. The current audit's
+local WSL2 run passed 190 tests with 14 skips. The native Windows Python
+3.10/3.12/3.13 matrix is verified for base commit `05c3075` by CI run
+`48879917043`; current uncommitted audit changes have not been run on Windows.
 
 The compiler subprocess implementation captures at most 16 MiB of protocol
 stdout and 256 KiB of stderr and enforces a wall-clock timeout. POSIX uses a

@@ -80,6 +80,9 @@ the metadata limit before the standard-library PAX parser reads them; the
 subsequent TAR metadata estimate is post-parse and neither limit bounds total
 Python heap usage. ZIP metadata preflight uses Python's internal end-record
 reader; if that capability is unavailable, ZIP inspection fails closed. These
+controls now include EOCD archive-comment bytes in the preflight metadata
+accounting. KMX `Z_POW` exponent text is separately bounded to 1024 characters
+before decimal parsing.
 controls are not a process or memory sandbox. For the KMX CLI, POSIX input and
 output paths are traversed component-by-component relative to open directory
 descriptors using `O_NOFOLLOW` and `O_DIRECTORY`; parent symlinks are

@@ -22,6 +22,7 @@ from tools.participant_optimizer import optimize_adjacent_involutions
 
 
 KMX_INPUT_BYTE_LIMIT = 16 * 1024 * 1024
+MAX_Z_POW_EXPONENT_CHARS = 1024
 MAX_COMPETITION_QUBIT_OR_BIT_ID = (1 << 30) // 1536
 MAX_UPSTREAM_QUBIT_OR_BIT_ID = 500_000_000
 MAX_LOCAL_REGISTERS = 10_000
@@ -126,6 +127,11 @@ class Instruction:
                 raise ValueError("only Z_POW may have a decimal exponent")
             if not _EXPONENT_PATTERN.fullmatch(self.exponent):
                 raise ValueError("Z_POW exponent must be decimal without an exponent")
+            if len(self.exponent) > MAX_Z_POW_EXPONENT_CHARS:
+                raise ValueError(
+                    f"Z_POW exponent exceeds the local "
+                    f"{MAX_Z_POW_EXPONENT_CHARS}-character limit"
+                )
             try:
                 if not Decimal(self.exponent).is_finite():
                     raise ValueError("Z_POW exponent must be finite")
@@ -407,9 +413,15 @@ def _parse_wire(token: _Token, line_number: int) -> Wire:
 
 
 def _parse_exponent(token: _Token, line_number: int) -> str:
-    if token.quoted or not _EXPONENT_PATTERN.fullmatch(token.value):
+    if (
+        token.quoted
+        or not _EXPONENT_PATTERN.fullmatch(token.value)
+        or len(token.value) > MAX_Z_POW_EXPONENT_CHARS
+    ):
         raise KmxSyntaxError(
-            "Z_POW exponent must be decimal without scientific notation", line_number
+            "Z_POW exponent must be decimal, without scientific notation, "
+            f"and within the local {MAX_Z_POW_EXPONENT_CHARS}-character limit",
+            line_number,
         )
     try:
         if not Decimal(token.value).is_finite():

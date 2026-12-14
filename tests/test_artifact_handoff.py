@@ -259,6 +259,16 @@ class ArtifactHandoffTests(unittest.TestCase):
             with self.assertRaisesRegex(HandoffError, "archive size"):
                 inspect_archive(path, ArchiveLimits(max_archive_bytes=16))
 
+    def test_zip_archive_comment_contributes_to_metadata_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "comment.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("payload", b"x")
+                archive.comment = b"c" * 4096
+
+            with self.assertRaisesRegex(HandoffError, "metadata"):
+                inspect_archive(path, ArchiveLimits(max_metadata_bytes=128))
+
     def test_zip_metadata_limit_is_checked_before_metadata_is_loaded(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "metadata.zip"
@@ -626,6 +636,20 @@ class ArtifactHandoffTests(unittest.TestCase):
         with patch.object(artifact_handoff, "DEFAULT_MAX_MANIFEST_TEXT_CHARS", 1):
             with self.assertRaisesRegex(HandoffError, "text size"):
                 validate_manifest(manifest)
+
+    def test_manifest_api_rejects_unbounded_file_size_and_surrogate_text(self):
+        manifest = {
+            "schema_version": 1,
+            "artifacts": [valid_artifact_record()],
+        }
+        manifest["artifacts"][0]["file_size_bytes"] = 10**19
+        with self.assertRaisesRegex(HandoffError, "19-digit"):
+            validate_manifest(manifest)
+
+        manifest["artifacts"][0]["file_size_bytes"] = None
+        manifest["artifacts"][0]["source"] = "\ud800"
+        with self.assertRaisesRegex(HandoffError, "Unicode"):
+            validate_manifest(manifest)
 
     def test_manifest_filename_cannot_escape_artifact_root(self):
         manifest = {

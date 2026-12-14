@@ -439,6 +439,11 @@ def inspect_archive(path: Path, limits: Optional[ArchiveLimits] = None) -> dict:
                     raise HandoffError("ZIP metadata preflight returned invalid data")
                 entry_count = end_record[4]
                 metadata_size = end_record[5]
+                if len(end_record) > 8:
+                    archive_comment = end_record[8]
+                    if not isinstance(archive_comment, bytes):
+                        raise HandoffError("ZIP metadata preflight returned invalid comment data")
+                    metadata_size += len(archive_comment)
                 max_members = (
                     limits.max_members
                     if limits.max_members is not None
@@ -740,6 +745,14 @@ def validate_manifest(value: object) -> dict:
             raise HandoffError(
                 f"manifest text size exceeds limit {DEFAULT_MAX_MANIFEST_TEXT_CHARS}"
             )
+        for key in string_fields:
+            if isinstance(artifact[key], str):
+                try:
+                    artifact[key].encode("utf-8")
+                except UnicodeEncodeError as error:
+                    raise HandoffError(
+                        f"manifest artifact {index} field {key} must contain valid Unicode"
+                    ) from error
         if not artifact["artifact_id"]:
             raise HandoffError(f"manifest artifact {index} has an empty artifact_id")
         if artifact["artifact_id"] in identifiers:
@@ -774,6 +787,11 @@ def validate_manifest(value: object) -> dict:
             if type(artifact["file_size_bytes"]) is not int or artifact["file_size_bytes"] < 0:
                 raise HandoffError(
                     f"manifest artifact {index} file_size_bytes must be non-negative"
+                )
+            digits = str(artifact["file_size_bytes"])
+            if len(digits) > 19:
+                raise HandoffError(
+                    f"manifest artifact {index} file_size_bytes exceeds the 19-digit limit"
                 )
         if artifact["sha256"] is not None:
             digest = artifact["sha256"]

@@ -196,6 +196,15 @@ class KickmixCompilerTests(unittest.TestCase):
         circuit = parse_kmx(f"X q{'0' * 5000}1\n")
         self.assertEqual(circuit.instructions[0].operands[0].index, 1)
 
+    def test_z_pow_exponent_rejects_excessive_text_before_decimal_parsing(self):
+        source = f"Z_POW q0 {'9' * 5000}.0\n"
+        with patch(
+            "tools.kickmix_compiler.Decimal",
+            side_effect=AssertionError("excessive exponent was decoded"),
+        ):
+            with self.assertRaises(KmxSyntaxError):
+                parse_kmx(source)
+
     def test_resource_summary_counts_typed_ids_and_metadata(self):
         circuit = parse_kmx(
             'REGISTER r0 "state"\n'
